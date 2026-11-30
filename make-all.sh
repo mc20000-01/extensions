@@ -13,8 +13,8 @@ Usage: ./make-all.sh (--token TOKEN | --authed) --message TEXT
   -m, --message TEXT   Commit message for the extensions that changed
   -h, --help           Show this help
 
-Every subfolder with an extend.yml is validated, built and published, then
-this runs `git add .`, `git commit -m TEXT` and `git push`.
+Every extension in the EXTENSIONS list is validated, built and published,
+then this runs `git add .`, `git commit -m TEXT` and `git push`.
 EOF
 }
 
@@ -71,9 +71,10 @@ else
   EXTEND=(npx --yes @triflare/extend)
 fi
 
+EXTENSIONS=(SenseColor AdvancedTImers OptomisedBlocks moremaths comments VMTools)
+
 count=0
-for d in */; do
-  d="${d%/}"
+for d in "${EXTENSIONS[@]}"; do
   [ -f "$d/extend.yml" ] || continue
   count=$((count + 1))
   echo "== $d"
@@ -87,7 +88,7 @@ for d in */; do
 done
 
 if [ "$count" -eq 0 ]; then
-  echo "error: no subfolder with an extend.yml" >&2
+  echo "error: no configured extension found" >&2
   exit 1
 fi
 
