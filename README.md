@@ -16,7 +16,7 @@ TurboWarp, PenguinMod and MistWarp extensions.
 | [Optomised Blocks](OptomisedBlocks) | `all at once`, `at end of frame` and named functions for TurboWarp.                             |
 | [Sense Color](SenseColor)           | Reports the average color under a sprite, with a cached backdrop.                               |
 | [Comments](comments)                | Comment blocks that hold a note and do nothing.                                                 |
-| [UI](ui)                            | Overlay panels, click tracking, canvas shapes, text and toasts for three TurboWarp-based mods.   |
+| [UI](ui)                            | Stage-bound panels, buttons, sliders, inputs, dropdowns, progress bars and canvas rendering.      |
 
 Build one of them with `extend build` in its folder, or build everything with
 `./build-all.sh`. `./make-all.sh --authed -m "message"` (or `--token TOKEN`

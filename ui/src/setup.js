@@ -25,8 +25,10 @@ export function setup() {
   }
   const ctx = canvas.getContext("2d");
 
-  const panels = new Map();
+  const elements = new Map();
   const clicked = new Set();
+  const values = new Map();
+  const events = new Set();
 
   const detectMod = () => {
     const ua = String(navigator.userAgent || "").toLowerCase();
@@ -38,60 +40,246 @@ export function setup() {
 
   const currentMod = detectMod();
 
+  const stageRect = () => {
+    const source = vm.renderer?.canvas || Array.from(doc.querySelectorAll("canvas")).find((c) => !overlay.contains(c));
+    if (source && source.getBoundingClientRect) {
+      const r = source.getBoundingClientRect();
+      return {
+        left: r.left,
+        top: r.top,
+        width: r.width || rt.stageWidth || 480,
+        height: r.height || rt.stageHeight || 360,
+      };
+    }
+    return { left: 0, top: 0, width: rt.stageWidth || 480, height: rt.stageHeight || 360 };
+  };
+
+  const place = (el, x, y, w, h) => {
+    const r = stageRect();
+    el.style.left = `${r.left + (Number(x) || 0)}px`;
+    el.style.top = `${r.top + (Number(y) || 0)}px`;
+    el.style.width = `${w}px`;
+    el.style.height = `${h}px`;
+  };
+
   const ensureCanvas = () => {
-    const source = vm.renderer?.canvas || doc.querySelector("canvas");
-    const rect = source && source.getBoundingClientRect ? source.getBoundingClientRect() : null;
+    const r = stageRect();
     const w = Math.max(1, rt.stageWidth || 480);
     const h = Math.max(1, rt.stageHeight || 360);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
-    canvas.style.left = `${rect ? rect.left : 0}px`;
-    canvas.style.top = `${rect ? rect.top : 0}px`;
+    canvas.style.left = `${r.left}px`;
+    canvas.style.top = `${r.top}px`;
   };
 
-  const createPanel = (id, anchor, width, height) => {
+  const fire = (key, value) => {
+    values.set(key, value);
+    events.add(key);
+    clicked.add(key);
+  };
+
+  const applyValue = (item, value) => {
+    const key = item.id;
+    if (item.type === "checkbox") {
+      const checked = value === true || value === "true" || Number(value) === 1;
+      values.set(key, checked);
+      const input = item.el.querySelector("input");
+      if (input) input.checked = checked;
+      return;
+    }
+    if (item.type === "slider") {
+      const n = Number(value) || 0;
+      values.set(key, n);
+      const input = item.el.querySelector("input");
+      if (input) input.value = String(n);
+      return;
+    }
+    if (item.type === "progress") {
+      const n = Math.max(0, Math.min(100, Number(value) || 0));
+      values.set(key, n);
+      if (item.fill) item.fill.style.width = `${n}%`;
+      return;
+    }
+    if (item.type === "button") {
+      const button = item.el.querySelector("button");
+      if (button) button.textContent = String(value ?? "");
+      values.set(key, value);
+      return;
+    }
+    if (item.type === "input" || item.type === "dropdown") {
+      const control = item.el.querySelector("input, select");
+      if (control) control.value = String(value ?? "");
+      values.set(key, value);
+      return;
+    }
+    values.set(key, value);
+    item.el.textContent = String(value ?? "");
+  };
+
+  const repositionAll = () => {
+    for (const item of elements.values()) {
+      place(item.el, item.x, item.y, item.w, item.h);
+      if (item.type === "progress") applyValue(item, values.get(item.id) ?? 0);
+    }
+    ensureCanvas();
+  };
+
+  window.addEventListener("resize", repositionAll);
+
+  const makeElement = (type, id, x, y, width, height, text, color) => {
     const key = String(id);
     const w = Math.max(1, Number(width) || 160);
-    const h = Math.max(1, Number(height) || 48);
-    let el = panels.get(key);
-    if (!el) {
-      el = doc.createElement("div");
-      el.style.position = "absolute";
-      el.style.boxSizing = "border-box";
+    const h = Math.max(1, Number(height) || 40);
+    const label = String(text ?? "");
+    const tint = String(color || "#ffffff");
+    const old = elements.get(key);
+    if (old) {
+      old.el.remove();
+      elements.delete(key);
+      events.delete(key);
+      clicked.delete(key);
+    }
+
+    const t = String(type || "panel");
+    const el = doc.createElement("div");
+    el.style.position = "absolute";
+    el.style.boxSizing = "border-box";
+    el.style.font = "13px/1.4 sans-serif";
+    el.style.pointerEvents = "auto";
+    let fill = null;
+
+    if (t === "label") {
+      el.textContent = label;
+      el.style.color = tint;
+      el.style.background = "transparent";
+    } else if (t === "button") {
+      const button = doc.createElement("button");
+      button.textContent = label;
+      button.style.width = "100%";
+      button.style.height = "100%";
+      button.style.border = "0";
+      button.style.borderRadius = "6px";
+      button.style.background = tint;
+      button.style.color = "#11111a";
+      button.style.cursor = "pointer";
+      button.style.font = "inherit";
+      button.addEventListener("click", () => fire(key, true));
+      el.appendChild(button);
+    } else if (t === "slider") {
+      const input = doc.createElement("input");
+      input.type = "range";
+      input.min = "0";
+      input.max = "100";
+      input.value = String(Number(values.get(key)) || 0);
+      input.style.width = "100%";
+      input.style.height = "100%";
+      input.addEventListener("input", (event) => fire(key, Number(event.target.value)));
+      el.appendChild(input);
+    } else if (t === "checkbox") {
+      const input = doc.createElement("input");
+      input.type = "checkbox";
+      input.checked = values.get(key) === true || values.get(key) === "true";
+      input.style.width = "100%";
+      input.style.height = "100%";
+      input.style.cursor = "pointer";
+      input.addEventListener("change", (event) => fire(key, event.target.checked));
+      el.appendChild(input);
+    } else if (t === "input") {
+      const input = doc.createElement("input");
+      input.type = "text";
+      input.value = String(values.get(key) ?? label);
+      input.style.width = "100%";
+      input.style.height = "100%";
+      input.style.border = "1px solid rgba(255, 255, 255, 0.35)";
+      input.style.borderRadius = "6px";
+      input.style.background = "rgba(0, 0, 0, 0.45)";
+      input.style.color = "#ffffff";
+      input.style.padding = "0 8px";
+      input.addEventListener("input", (event) => fire(key, event.target.value));
+      el.appendChild(input);
+    } else if (t === "dropdown") {
+      const select = doc.createElement("select");
+      const options = label.split("|").map((part) => part.trim()).filter(Boolean);
+      for (const optionText of options) {
+        const option = doc.createElement("option");
+        option.value = optionText;
+        option.textContent = optionText;
+        select.appendChild(option);
+      }
+      select.value = String(values.get(key) ?? options[0] ?? "");
+      select.style.width = "100%";
+      select.style.height = "100%";
+      select.style.background = "rgba(0, 0, 0, 0.45)";
+      select.style.color = "#ffffff";
+      select.addEventListener("change", (event) => fire(key, event.target.value));
+      el.appendChild(select);
+    } else if (t === "progress") {
+      el.style.background = "rgba(255, 255, 255, 0.18)";
+      el.style.borderRadius = "999px";
+      el.style.overflow = "hidden";
+      fill = doc.createElement("div");
+      fill.style.height = "100%";
+      fill.style.width = "0%";
+      fill.style.background = tint;
+      el.appendChild(fill);
+      values.set(key, Number(values.get(key)) || 0);
+    } else {
+      el.textContent = label;
       el.style.background = "rgba(17, 17, 26, 0.88)";
       el.style.color = "#ffffff";
       el.style.padding = "8px";
       el.style.borderRadius = "8px";
-      el.style.font = "12px/1.4 sans-serif";
       el.style.whiteSpace = "pre-wrap";
-      el.style.pointerEvents = "auto";
-      el.style.cursor = "pointer";
-      el.addEventListener("click", () => clicked.add(key));
-      overlay.appendChild(el);
-      panels.set(key, el);
+      el.addEventListener("click", () => fire(key, true));
     }
-    el.style.width = `${w}px`;
-    el.style.height = `${h}px`;
-    const pad = 12;
+
+    const item = { el, id: key, type: t, x: Number(x) || 0, y: Number(y) || 0, w, h, fill };
+    elements.set(key, item);
+    place(el, item.x, item.y, w, h);
+    overlay.appendChild(el);
+    if (t === "progress") applyValue(item, values.get(key) ?? 0);
+    return item;
+  };
+
+  const removeElement = (id) => {
+    const key = String(id);
+    const item = elements.get(key);
+    if (item) item.el.remove();
+    elements.delete(key);
+    values.delete(key);
+    events.delete(key);
+    clicked.delete(key);
+  };
+
+  const clearElements = () => {
+    for (const item of elements.values()) item.el.remove();
+    elements.clear();
+    values.clear();
+    events.clear();
+    clicked.clear();
+  };
+
+  const createPanel = (id, anchor, width, height) => {
+    const w = Math.max(1, Number(width) || 160);
+    const h = Math.max(1, Number(height) || 48);
     const a = String(anchor);
     const xs = {
-      "top-left": pad,
-      "top-right": window.innerWidth - w - pad,
-      "bottom-left": pad,
-      "bottom-right": window.innerWidth - w - pad,
-      center: (window.innerWidth - w) / 2,
+      "top-left": 0,
+      "top-right": (rt.stageWidth || 480) - w,
+      "bottom-left": 0,
+      "bottom-right": (rt.stageWidth || 480) - w,
+      center: ((rt.stageWidth || 480) - w) / 2,
     };
     const ys = {
-      "top-left": pad,
-      "top-right": pad,
-      "bottom-left": window.innerHeight - h - pad,
-      "bottom-right": window.innerHeight - h - pad,
-      center: (window.innerHeight - h) / 2,
+      "top-left": 0,
+      "top-right": 0,
+      "bottom-left": (rt.stageHeight || 360) - h,
+      "bottom-right": (rt.stageHeight || 360) - h,
+      center: ((rt.stageHeight || 360) - h) / 2,
     };
-    el.style.left = `${Math.max(0, xs[a] ?? pad)}px`;
-    el.style.top = `${Math.max(0, ys[a] ?? pad)}px`;
+    makeElement("panel", id, xs[a] ?? 0, ys[a] ?? 0, w, h, "", "#ffffff");
   };
 
   const renderShape = (shape, x, y, w, h, color, text) => {
@@ -126,10 +314,11 @@ export function setup() {
 
   const pushToast = (text, seconds) => {
     const el = doc.createElement("div");
+    const r = stageRect();
     el.textContent = String(text ?? "");
     el.style.position = "absolute";
-    el.style.left = "50%";
-    el.style.top = "16px";
+    el.style.left = `${r.left + r.width / 2}px`;
+    el.style.top = `${r.top + 16}px`;
     el.style.transform = "translateX(-50%)";
     el.style.background = "rgba(17, 17, 26, 0.9)";
     el.style.color = "#ffffff";

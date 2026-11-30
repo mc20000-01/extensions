@@ -1,4 +1,4 @@
 export function setPanelText(args) {
-  const el = panels.get(String(args.ID));
-  if (el) el.textContent = String(args.TEXT ?? "");
+  const item = elements.get(String(args.ID));
+  if (item) item.el.textContent = String(args.TEXT ?? "");
 }

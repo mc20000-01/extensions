@@ -1,6 +1,6 @@
 name: "UI"
-version: "0.1.0"
-description: "Minimal UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp"
+version: "0.1.1"
+description: "Stage-bound UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
 
@@ -33,6 +33,16 @@ extension:
         - "bottom-left"
         - "bottom-right"
         - "center"
+    elementTypes:
+      items:
+        - "panel"
+        - "label"
+        - "button"
+        - "slider"
+        - "checkbox"
+        - "input"
+        - "dropdown"
+        - "progress"
     shapes:
       items:
         - "rect"
@@ -65,7 +75,73 @@ blocks:
         defaultValue: "width"
   - "---"
   - blockType: label
-    text: "Overlay panels"
+    text: "Stage UI elements"
+  - opcode: addUI
+    blockType: command
+    text: "add [TYPE] [ID] at [X] [Y] size [W] x [H] text [TEXT] color [COLOR]"
+    arguments:
+      TYPE:
+        type: string
+        menu: elementTypes
+        defaultValue: "panel"
+      ID:
+        type: string
+        defaultValue: "hud"
+      X:
+        type: number
+        defaultValue: 10
+      Y:
+        type: number
+        defaultValue: 10
+      W:
+        type: number
+        defaultValue: 160
+      H:
+        type: number
+        defaultValue: 40
+      TEXT:
+        type: string
+        defaultValue: ""
+      COLOR:
+        type: color
+        defaultValue: "#ffffff"
+  - opcode: setUIValue
+    blockType: command
+    text: "set [ID] value [VALUE]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+      VALUE:
+        type: string
+        defaultValue: ""
+  - opcode: getUIValue
+    blockType: reporter
+    text: "value of [ID]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+  - opcode: uiChanged
+    blockType: boolean
+    text: "[ID] changed?"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+  - opcode: removeUI
+    blockType: command
+    text: "remove [ID]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+  - opcode: clearUI
+    blockType: command
+    text: "clear all UI"
+  - "---"
+  - blockType: label
+    text: "Panels"
   - opcode: showPanel
     blockType: command
     text: "show panel [ID] at [ANCHOR] size [W] x [H]"
