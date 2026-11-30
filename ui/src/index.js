@@ -7,6 +7,9 @@ import { getUIValue } from "./blocks/getUIValue.js";
 import { uiChanged } from "./blocks/uiChanged.js";
 import { removeUI } from "./blocks/removeUI.js";
 import { clearUI } from "./blocks/clearUI.js";
+import { setUIOptions } from "./blocks/setUIOptions.js";
+import { showUI } from "./blocks/showUI.js";
+import { hideUI } from "./blocks/hideUI.js";
 import { showPanel } from "./blocks/showPanel.js";
 import { setPanelText } from "./blocks/setPanelText.js";
 import { panelClicked } from "./blocks/panelClicked.js";
@@ -27,6 +30,9 @@ export const blocks = {
   uiChanged,
   removeUI,
   clearUI,
+  setUIOptions,
+  showUI,
+  hideUI,
   showPanel,
   setPanelText,
   panelClicked,

@@ -1,5 +1,5 @@
 name: "UI"
-version: "0.1.1"
+version: "0.1.2"
 description: "Stage-bound UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
@@ -41,7 +41,19 @@ extension:
         - "slider"
         - "checkbox"
         - "input"
+        - "textbox"
+        - "textarea"
+        - "password"
+        - "number"
+        - "email"
+        - "color"
+        - "date"
+        - "time"
+        - "radio"
+        - "toggle"
+        - "image"
         - "dropdown"
+        - "listbox"
         - "progress"
     shapes:
       items:
@@ -139,6 +151,30 @@ blocks:
   - opcode: clearUI
     blockType: command
     text: "clear all UI"
+  - opcode: setUIOptions
+    blockType: command
+    text: "set [ID] options [OPTIONS]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+      OPTIONS:
+        type: string
+        defaultValue: "one|two"
+  - opcode: showUI
+    blockType: command
+    text: "show [ID]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+  - opcode: hideUI
+    blockType: command
+    text: "hide [ID]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
   - "---"
   - blockType: label
     text: "Panels"

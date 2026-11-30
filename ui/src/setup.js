@@ -108,10 +108,53 @@ export function setup() {
       values.set(key, value);
       return;
     }
-    if (item.type === "input" || item.type === "dropdown") {
-      const control = item.el.querySelector("input, select");
+    if (
+      item.type === "input" ||
+      item.type === "textbox" ||
+      item.type === "textarea" ||
+      item.type === "password" ||
+      item.type === "number" ||
+      item.type === "email" ||
+      item.type === "color" ||
+      item.type === "date" ||
+      item.type === "time" ||
+      item.type === "dropdown"
+    ) {
+      const control = item.el.querySelector("input, textarea, select");
       if (control) control.value = String(value ?? "");
       values.set(key, value);
+      return;
+    }
+    if (item.type === "toggle") {
+      const checked = value === true || value === "true" || Number(value) === 1;
+      values.set(key, checked);
+      const input = item.el.querySelector("input");
+      if (input) input.checked = checked;
+      return;
+    }
+    if (item.type === "radio") {
+      const wanted = String(value ?? "");
+      values.set(key, wanted);
+      for (const input of Array.from(item.el.querySelectorAll("input"))) {
+        input.checked = input.value === wanted;
+      }
+      return;
+    }
+    if (item.type === "listbox") {
+      const wanted = String(value ?? "").split("|").map((part) => part.trim()).filter(Boolean);
+      values.set(key, wanted.join("|"));
+      const select = item.el.querySelector("select");
+      if (select) {
+        for (const option of Array.from(select.children)) {
+          option.selected = wanted.includes(option.value);
+        }
+      }
+      return;
+    }
+    if (item.type === "image") {
+      values.set(key, value);
+      const image = item.el.querySelector("img");
+      if (image) image.src = String(value ?? "");
       return;
     }
     values.set(key, value);
@@ -150,6 +193,23 @@ export function setup() {
     el.style.pointerEvents = "auto";
     let fill = null;
 
+    const makeInput = (inputType) => {
+      const input = doc.createElement("input");
+      input.type = inputType;
+      input.style.width = "100%";
+      input.style.height = "100%";
+      input.style.border = "1px solid rgba(255, 255, 255, 0.35)";
+      input.style.borderRadius = "6px";
+      input.style.background = "rgba(0, 0, 0, 0.45)";
+      input.style.color = "#ffffff";
+      input.style.padding = "0 8px";
+      input.addEventListener("input", (event) =>
+        fire(key, inputType === "number" ? Number(event.target.value) : event.target.value),
+      );
+      el.appendChild(input);
+      return input;
+    };
+
     if (t === "label") {
       el.textContent = label;
       el.style.color = tint;
@@ -186,35 +246,79 @@ export function setup() {
       input.style.cursor = "pointer";
       input.addEventListener("change", (event) => fire(key, event.target.checked));
       el.appendChild(input);
-    } else if (t === "input") {
+    } else if (t === "toggle") {
       const input = doc.createElement("input");
-      input.type = "text";
-      input.value = String(values.get(key) ?? label);
+      input.type = "checkbox";
+      input.checked = values.get(key) === true || values.get(key) === "true";
       input.style.width = "100%";
       input.style.height = "100%";
-      input.style.border = "1px solid rgba(255, 255, 255, 0.35)";
-      input.style.borderRadius = "6px";
-      input.style.background = "rgba(0, 0, 0, 0.45)";
-      input.style.color = "#ffffff";
-      input.style.padding = "0 8px";
-      input.addEventListener("input", (event) => fire(key, event.target.value));
+      input.style.accentColor = tint;
+      input.style.cursor = "pointer";
+      input.addEventListener("change", (event) => fire(key, event.target.checked));
       el.appendChild(input);
+    } else if (
+      t === "input" ||
+      t === "textbox" ||
+      t === "password" ||
+      t === "number" ||
+      t === "email" ||
+      t === "color" ||
+      t === "date" ||
+      t === "time"
+    ) {
+      const inputType = t === "textbox" ? "text" : t;
+      const input = makeInput(inputType);
+      input.value = inputType === "number" ? String(Number(values.get(key)) || 0) : String(values.get(key) ?? label);
+      if (inputType === "color" && !input.value) input.value = "#ffffff";
+    } else if (t === "textarea") {
+      const control = doc.createElement("textarea");
+      control.value = String(values.get(key) ?? label);
+      control.style.width = "100%";
+      control.style.height = "100%";
+      control.style.resize = "none";
+      control.style.border = "1px solid rgba(255, 255, 255, 0.35)";
+      control.style.borderRadius = "6px";
+      control.style.background = "rgba(0, 0, 0, 0.45)";
+      control.style.color = "#ffffff";
+      control.style.padding = "6px";
+      control.addEventListener("input", (event) => fire(key, event.target.value));
+      el.appendChild(control);
     } else if (t === "dropdown") {
       const select = doc.createElement("select");
-      const options = label.split("|").map((part) => part.trim()).filter(Boolean);
-      for (const optionText of options) {
-        const option = doc.createElement("option");
-        option.value = optionText;
-        option.textContent = optionText;
-        select.appendChild(option);
-      }
-      select.value = String(values.get(key) ?? options[0] ?? "");
       select.style.width = "100%";
       select.style.height = "100%";
       select.style.background = "rgba(0, 0, 0, 0.45)";
       select.style.color = "#ffffff";
       select.addEventListener("change", (event) => fire(key, event.target.value));
       el.appendChild(select);
+    } else if (t === "listbox") {
+      const select = doc.createElement("select");
+      select.multiple = true;
+      select.size = "4";
+      select.style.width = "100%";
+      select.style.height = "100%";
+      select.style.background = "rgba(0, 0, 0, 0.45)";
+      select.style.color = "#ffffff";
+      select.addEventListener("change", () => {
+        const chosen = Array.from(select.children)
+          .filter((option) => option.selected)
+          .map((option) => option.value);
+        fire(key, chosen.join("|"));
+      });
+      el.appendChild(select);
+    } else if (t === "radio") {
+      el.style.display = "flex";
+      el.style.alignItems = "center";
+      el.style.color = tint;
+    } else if (t === "image") {
+      const image = doc.createElement("img");
+      image.src = label;
+      image.alt = key;
+      image.style.width = "100%";
+      image.style.height = "100%";
+      image.style.objectFit = "contain";
+      el.appendChild(image);
+      values.set(key, label);
     } else if (t === "progress") {
       el.style.background = "rgba(255, 255, 255, 0.18)";
       el.style.borderRadius = "999px";
@@ -240,6 +344,7 @@ export function setup() {
     place(el, item.x, item.y, w, h);
     overlay.appendChild(el);
     if (t === "progress") applyValue(item, values.get(key) ?? 0);
+    if (t === "dropdown" || t === "listbox" || t === "radio") setOptions(item, label);
     return item;
   };
 
@@ -259,6 +364,48 @@ export function setup() {
     values.clear();
     events.clear();
     clicked.clear();
+  };
+
+  const setOptions = (item, text) => {
+    const options = String(text ?? "").split("|").map((part) => part.trim()).filter(Boolean);
+    item.options = options;
+    if (item.type === "radio") {
+      for (const child of Array.from(item.el.children)) child.remove();
+      for (const optionText of options) {
+        const wrap = doc.createElement("label");
+        wrap.style.marginRight = "8px";
+        const input = doc.createElement("input");
+        input.type = "radio";
+        input.name = item.id;
+        input.value = optionText;
+        input.addEventListener("change", (event) => {
+          if (event.target.checked) fire(item.id, optionText);
+        });
+        const caption = doc.createElement("span");
+        caption.textContent = optionText;
+        wrap.appendChild(input);
+        wrap.appendChild(caption);
+        item.el.appendChild(wrap);
+      }
+      applyValue(item, values.get(item.id) ?? "");
+      return;
+    }
+    const control = item.el.querySelector("select");
+    if (!control) return;
+    for (const child of Array.from(control.children)) child.remove();
+    for (const optionText of options) {
+      const option = doc.createElement("option");
+      option.value = optionText;
+      option.textContent = optionText;
+      control.appendChild(option);
+    }
+    if (item.type === "listbox") applyValue(item, values.get(item.id) ?? "");
+    else control.value = String(values.get(item.id) ?? options[0] ?? "");
+  };
+
+  const setVisible = (id, visible) => {
+    const item = elements.get(String(id));
+    if (item) item.el.style.display = visible ? "" : "none";
   };
 
   const createPanel = (id, anchor, width, height) => {
