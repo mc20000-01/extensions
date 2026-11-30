@@ -1,4 +1,4 @@
-// End-to-end check that the Twext build of moremaths is a loadable Scratch extension:
+// End-to-end check that the Extend build of moremaths is a loadable Scratch extension:
 // the compiled bundle registers itself through Scratch.extensions.register, scratch-vm
 // accepts its block/menu metadata, the runtime wires up a primitive per opcode, and the
 // primitives behave the same way when they run against scratch-vm's real Cast and Variable.

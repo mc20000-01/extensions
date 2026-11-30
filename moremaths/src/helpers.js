@@ -1,7 +1,7 @@
 /*
  * Shared helpers for the More Maths extension.
  *
- * Twext compiles a handler by copying its source text into the generated
+ * Extend compiles a handler by copying its source text into the generated
  * extension class, so a handler can only reach things that exist at runtime:
  * JavaScript built-ins, the Scratch global, and the other helpers published in
  * the `methods` export. Helpers therefore call each other through `this`.

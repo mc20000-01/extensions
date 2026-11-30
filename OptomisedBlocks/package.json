@@ -1,13 +1,13 @@
 {
   "name": "optomisedblocks",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Compiled functions, all at once, and end-of-frame blocks",
   "scripts": {
-    "validate": "twext validate",
-    "build": "twext build",
-    "dev": "twext dev",
-    "release": "twext publish"
+    "validate": "extend validate",
+    "build": "extend build",
+    "dev": "extend dev",
+    "release": "extend publish"
   }
 }

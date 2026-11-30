@@ -32,7 +32,7 @@ export function setup() {
     name = String(name);
     let fn = F.get(name);
     if (!fn) {
-      fn = { stmts: [], container: null, dirty: true, first: null };
+      fn = { stmts: [], container: null, dirty: true, first: null, defaultRunMode: "now" };
       F.set(name, fn);
       return [fn, true];
     }

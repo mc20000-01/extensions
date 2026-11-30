@@ -1,0 +1,13 @@
+{
+  "name": "vmtools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VM introspection, frame capture, and cross-mod compatibility tools",
+  "scripts": {
+    "validate": "extend validate",
+    "build": "extend build",
+    "dev": "extend dev",
+    "release": "extend publish"
+  }
+}

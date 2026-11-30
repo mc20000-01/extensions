@@ -2,11 +2,11 @@
 
 TurboWarp extensions.
 
-![version + downloads](https://twexts.sdisk.us/api/v2/badge/@sandisk/advancedtimers)
-![version + downloads](https://twexts.sdisk.us/api/v2/badge/@sandisk/moremaths)
-![version + downloads](https://twexts.sdisk.us/api/v2/badge/@sandisk/optomisedblocks)
-![version + downloads](https://twexts.sdisk.us/api/v2/badge/@sandisk/sensecolor)
-![version + downloads](https://twexts.sdisk.us/api/v2/badge/@sdisk-man/comments)
+<iframe src="https://marketplace.sdisk.us/embed/@sandisk/advancedtimers?theme=light&size=compact" width="360" height="80" title="Advanced Timers" loading="lazy" style="border:0;max-width:100%"></iframe>
+<iframe src="https://marketplace.sdisk.us/embed/@sandisk/moremaths?theme=light&size=compact" width="360" height="80" title="More Maths" loading="lazy" style="border:0;max-width:100%"></iframe>
+<iframe src="https://marketplace.sdisk.us/embed/@sandisk/optomisedblocks?theme=light&size=compact" width="360" height="80" title="Optomised Blocks" loading="lazy" style="border:0;max-width:100%"></iframe>
+<iframe src="https://marketplace.sdisk.us/embed/@sandisk/sensecolor?theme=light&size=compact" width="360" height="80" title="Sense Color" loading="lazy" style="border:0;max-width:100%"></iframe>
+<iframe src="https://marketplace.sdisk.us/embed/@sandisk/comments?theme=light&size=compact" width="360" height="80" title="Comments" loading="lazy" style="border:0;max-width:100%"></iframe>
 
 | Extension                           | What it does                                                                                    |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -16,7 +16,7 @@ TurboWarp extensions.
 | [Sense Color](SenseColor)           | Reports the average color under a sprite, with a cached backdrop.                               |
 | [Comments](comments)                | Comment blocks that hold a note and do nothing.                                                 |
 
-Build one of them with `twext build` in its folder, or build everything with
+Build one of them with `extend build` in its folder, or build everything with
 `./build-all.sh`. `./make-all.sh --authed -m "message"` (or `--token TOKEN`
 instead of `--authed`) builds and publishes every extension, then commits and
 pushes.

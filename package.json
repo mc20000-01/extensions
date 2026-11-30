@@ -6,12 +6,12 @@
   "author": "mc20000-01",
   "type": "module",
   "devDependencies": {
-    "@twextjs/twext": "^2.2.0",
+    "@triflare/extend": "^0.3.0",
     "scratch-vm": "^5.0.300"
   },
   "scripts": {
-    "build:comments": "twext build --config comments/twext.yml",
-    "build:moremaths": "twext build --config moremaths/twext.yml",
+    "build:comments": "extend build --config comments/extend.yml",
+    "build:moremaths": "extend build --config moremaths/extend.yml",
     "test:moremaths": "node moremaths/test/run.mjs audit.mjs",
     "test:moremaths:fuzz": "node moremaths/test/fuzz.mjs",
     "test:moremaths:timing": "node moremaths/test/timing.mjs",

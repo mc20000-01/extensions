@@ -1,6 +1,6 @@
 # Comments
 
-![version + downloads](https://twexts.sdisk.us/api/v2/badge/@sdisk-man/comments)
+<iframe src="https://marketplace.sdisk.us/embed/@sandisk/comments?theme=light&size=compact" width="360" height="80" title="Comments" loading="lazy" style="border:0;max-width:100%"></iframe>
 
 Comments for Scratch mods. The blocks do nothing except hold a note, so
 blocks that were deleted from a project can be left in place.
@@ -13,6 +13,6 @@ blocks that were deleted from a project can be left in place.
 
 Build it with:
 
-    twext validate
-    twext build
-    twext dev
+    extend validate
+    extend build
+    extend dev

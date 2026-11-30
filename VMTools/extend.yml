@@ -1,0 +1,213 @@
+name: "VM Tools"
+version: "0.1.0"
+description: "VM introspection, frame capture, and cross-mod compatibility tools"
+author: "sandisk/mc20000 jamie@sdisk.us"
+license: "Apache-2.0"
+
+entryPoint: "src/index.js"
+outputPath: "dist/extension.js"
+
+extension:
+  id: "vmtools"
+  name: "VM Tools"
+  className: "VMToolsExtension"
+  color1: "#8B5CF6"
+  color2: "#7C3AED"
+  color3: "#6D28D9"
+  isUnsandboxed: true
+  menus:
+    vmMods:
+      acceptReporters: true
+      items:
+        - "turbowarp"
+        - "penguinmod"
+        - "metawarp"
+        - "phosphor"
+        - "forkphorus"
+        - "scratch3"
+    vmInfoTypes:
+      acceptReporters: false
+      items:
+        - "version"
+        - "mod"
+        - "renderer"
+        - "targets"
+        - "extensions"
+        - "compiler"
+        - "frameCount"
+        - "timer"
+    captureModes:
+      acceptReporters: false
+      items:
+        - "canvas"
+        - "renderer"
+        - "fullscreen"
+    exportFormats:
+      acceptReporters: false
+      items:
+        - "png"
+        - "jpeg"
+        - "webp"
+        - "json"
+    fractureTargets:
+      acceptReporters: false
+      items:
+        - "mistium-fracture"
+        - "turbowarp"
+        - "penguinmod"
+        - "custom"
+    modFeatures:
+      acceptReporters: false
+      items:
+        - "customDropdowns"
+        - "dynamicMenus"
+        - "unsandboxed"
+        - "compiler"
+        - "webGL"
+        - "extensions"
+        - "maxClones"
+        - "maxLists"
+
+blocks:
+  - blockType: label
+    text: "VM Info"
+  - opcode: getVMInfo
+    blockType: reporter
+    text: "vm info [INFO_TYPE]"
+    arguments:
+      INFO_TYPE:
+        type: string
+        menu: vmInfoTypes
+        defaultValue: "version"
+  - opcode: getRuntime
+    blockType: reporter
+    text: "runtime property [PROP]"
+    arguments:
+      PROP:
+        type: string
+        defaultValue: "frameCount"
+  - "---"
+  - blockType: label
+    text: "Frame Capture"
+  - opcode: captureFrame
+    blockType: command
+    text: "capture frame as [FORMAT] mode [MODE]"
+    arguments:
+      FORMAT:
+        type: string
+        menu: exportFormats
+        defaultValue: "png"
+      MODE:
+        type: string
+        menu: captureModes
+        defaultValue: "canvas"
+  - opcode: getFrameData
+    blockType: reporter
+    text: "frame data [FORMAT]"
+    arguments:
+      FORMAT:
+        type: string
+        menu: exportFormats
+        defaultValue: "json"
+  - opcode: startFrameRecording
+    blockType: command
+    text: "start frame recording [FPS] max frames [MAX]"
+    arguments:
+      FPS:
+        type: number
+        defaultValue: 30
+      MAX:
+        type: number
+        defaultValue: 300
+  - opcode: stopFrameRecording
+    blockType: command
+    text: "stop frame recording"
+  - opcode: getRecordedFrames
+    blockType: reporter
+    text: "recorded frames"
+  - "---"
+  - blockType: label
+    text: "VM Inspection"
+  - opcode: inspectTarget
+    blockType: reporter
+    text: "inspect target [TARGET_ID] prop [PROP]"
+    arguments:
+      TARGET_ID:
+        type: string
+        defaultValue: ""
+      PROP:
+        type: string
+        defaultValue: "blocks"
+  - opcode: listTargets
+    blockType: reporter
+    text: "list all targets"
+  - opcode: getBlocksInTarget
+    blockType: reporter
+    text: "blocks in target [TARGET_ID]"
+    arguments:
+      TARGET_ID:
+        type: string
+        defaultValue: ""
+  - opcode: evalInVM
+    blockType: reporter
+    text: "eval in vm [CODE]"
+    arguments:
+      CODE:
+        type: string
+        defaultValue: "runtime.targets.length"
+  - "---"
+  - blockType: label
+    text: "Fracture / Reporters"
+  - opcode: runFractureReporter
+    blockType: reporter
+    text: "run fracture reporter [REPORTER] args [ARGS] target [TARGET]"
+    arguments:
+      REPORTER:
+        type: string
+        defaultValue: "abs"
+      ARGS:
+        type: string
+        defaultValue: "[]"
+      TARGET:
+        type: string
+        menu: fractureTargets
+        defaultValue: "turboWarp"
+  - opcode: compileToMod
+    blockType: reporter
+    text: "compile blocks to [MOD] format"
+    arguments:
+      MOD:
+        type: string
+        menu: vmMods
+        defaultValue: "turboWarp"
+  - "---"
+  - blockType: label
+    text: "Compatibility"
+  - opcode: checkModSupport
+    blockType: boolean
+    text: "does [MOD] support [FEATURE]?"
+    arguments:
+      MOD:
+        type: string
+        menu: vmMods
+        defaultValue: "turboWarp"
+      FEATURE:
+        type: string
+        menu: modFeatures
+        defaultValue: "customDropdowns"
+  - opcode: getModRestrictions
+    blockType: reporter
+    text: "restrictions for [MOD]"
+    arguments:
+      MOD:
+        type: string
+        menu: vmMods
+        defaultValue: "turboWarp"
+  - opcode: adaptForMod
+    blockType: command
+    text: "adapt extension for [MOD]"
+    arguments:
+      MOD:
+        type: string
+        menu: vmMods
+        defaultValue: "turboWarp"

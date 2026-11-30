@@ -5,9 +5,9 @@
   "type": "module",
   "description": "High resolution timers based on performance.now()",
   "scripts": {
-    "validate": "twext validate",
-    "build": "twext build",
-    "dev": "twext dev",
-    "release": "twext publish"
+    "validate": "extend validate",
+    "build": "extend build",
+    "dev": "extend dev",
+    "release": "extend publish"
   }
 }

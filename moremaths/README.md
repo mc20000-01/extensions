@@ -1,6 +1,6 @@
 # More Maths
 
-![version + downloads](https://twexts.sdisk.us/api/v2/badge/@sandisk/moremaths)
+<iframe src="https://marketplace.sdisk.us/embed/@sandisk/moremaths?theme=light&size=compact" width="360" height="80" title="More Maths" loading="lazy" style="border:0;max-width:100%"></iframe>
 
 583 blocks of advanced maths for TurboWarp. Everything is unsandboxed, so the
 blocks can use lists, the `util` object and real `Math` calls.
@@ -26,6 +26,6 @@ Blocks that have no sensible answer return `NaN` or `Infinity` rather than
 guessing. `standard deviation of cauchy distribution` is always `Infinity`,
 because the Cauchy distribution has no standard deviation.
 
-    twext validate
-    twext build
-    twext dev
+    extend validate
+    extend build
+    extend dev

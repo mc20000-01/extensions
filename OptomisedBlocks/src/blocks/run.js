@@ -1,7 +1,13 @@
 export function run(args, util) {
   init(util);
-  const t = execNow(get(args.F)[0], util.target);
-  if (!t) return; // finished in this tick
+  const [fn] = get(args.FUNC_NAME);
+  const mode = args.RUN_MODE || fn.defaultRunMode || "now";
+  if (mode === "eof") {
+    queue.push({ fn, target: util.target });
+    return;
+  }
+  const t = execNow(fn, util.target);
+  if (!t) return;
   rt.threads.push(t);
   return new Promise((res) => {
     const chk = () => {

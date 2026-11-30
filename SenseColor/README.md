@@ -1,6 +1,6 @@
 # Sense Color
 
-![version + downloads](https://twexts.sdisk.us/api/v2/badge/@sandisk/sensecolor)
+<iframe src="https://marketplace.sdisk.us/embed/@sandisk/sensecolor?theme=light&size=compact" width="360" height="80" title="Sense Color" loading="lazy" style="border:0;max-width:100%"></iframe>
 
 TurboWarp extension with one reporter, `color under me`. It returns the
 average hex color of the pixels under the sprite. Pixels offstage are not
@@ -14,6 +14,6 @@ Other blocks: `cache coverage %` and `clear color cache`.
 
 Loads unsandboxed only.
 
-    twext validate
-    twext build        # dist/extension.js
-    twext dev          # rebuild on save, serves the extension for TurboWarp
+    extend validate
+    extend build        # dist/extension.js
+    extend dev          # rebuild on save, serves the extension for TurboWarp

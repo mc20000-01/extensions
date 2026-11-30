@@ -8,12 +8,12 @@ Build, publish and push every extension in this repo.
 
 Usage: ./make-all.sh (--token TOKEN | --authed) --message TEXT
 
-  -t, --token TOKEN    Hub token to publish with
-  -a, --authed         Use the session saved by `twext login` instead
+  -t, --token TOKEN    Marketplace token to publish with
+  -a, --authed         Use the session saved by `extend login` instead
   -m, --message TEXT   Commit message for the extensions that changed
   -h, --help           Show this help
 
-Every subfolder with a twext.yml is validated, built and published, then
+Every subfolder with an extend.yml is validated, built and published, then
 this runs `git add .`, `git commit -m TEXT` and `git push`.
 EOF
 }
@@ -65,29 +65,29 @@ if [ -z "$message" ]; then
   exit 2
 fi
 
-if command -v twext >/dev/null 2>&1; then
-  TW=(twext)
+if command -v extend >/dev/null 2>&1; then
+  EXTEND=(extend)
 else
-  TW=(npx --yes @twextjs/twext)
+  EXTEND=(npx --yes @triflare/extend)
 fi
 
 count=0
 for d in */; do
   d="${d%/}"
-  [ -f "$d/twext.yml" ] || continue
+  [ -f "$d/extend.yml" ] || continue
   count=$((count + 1))
   echo "== $d"
-  (cd "$d" && "${TW[@]}" validate && "${TW[@]}" build)
+  (cd "$d" && "${EXTEND[@]}" validate && "${EXTEND[@]}" build)
   if [ -n "$token" ]; then
     # Pass the token through the environment so it stays out of `ps`.
-    (cd "$d" && TWEXTHUB_TOKEN="$token" "${TW[@]}" publish)
+    (cd "$d" && TRIFLARE_TOKEN="$token" "${EXTEND[@]}" publish)
   else
-    (cd "$d" && "${TW[@]}" publish)
+    (cd "$d" && "${EXTEND[@]}" publish)
   fi
 done
 
 if [ "$count" -eq 0 ]; then
-  echo "error: no subfolder with a twext.yml" >&2
+  echo "error: no subfolder with an extend.yml" >&2
   exit 1
 fi
 

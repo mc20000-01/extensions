@@ -3,6 +3,10 @@ export function names() {
   return F.size ? [...F.keys()] : [""];
 }
 
+export function runModes() {
+  return ["now", "eof"];
+}
+
 // palette button
 export function make() {
   const n = prompt("Function name?");

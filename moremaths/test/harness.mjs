@@ -3,7 +3,7 @@ import vm from "node:vm";
 import { parse } from "yaml";
 
 const DIST = new URL("../../dist/moremaths.js", import.meta.url);
-const MANIFEST = new URL("../twext.yml", import.meta.url);
+const MANIFEST = new URL("../extend.yml", import.meta.url);
 
 let registered = null;
 const listVariables = new Map();

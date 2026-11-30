@@ -1,0 +1,142 @@
+{
+  "mods": {
+    "turbowarp": {
+      "name": "TurboWarp",
+      "short": "TW",
+      "url": "https://turbowarp.org",
+      "github": "https://github.com/TurboWarp/turbowarp",
+      "features": {
+        "compiler": true,
+        "unsandboxed": true,
+        "customDropdowns": true,
+        "dynamicMenus": true,
+        "webgl": true,
+        "extensions": true,
+        "maxClones": 300000,
+        "maxLists": 200000,
+        "cloudVariables": true,
+        "customBlockTypes": true,
+        "darkMode": true,
+        "addons": true
+      }
+    },
+    "penguinmod": {
+      "name": "PenguinMod",
+      "short": "PM",
+      "url": "https://penguinmod.com",
+      "github": "https://github.com/PenguinMod/PenguinMod",
+      "features": {
+        "compiler": true,
+        "unsandboxed": true,
+        "customDropdowns": true,
+        "dynamicMenus": true,
+        "webgl": true,
+        "extensions": true,
+        "maxClones": 300000,
+        "maxLists": 200000,
+        "cloudVariables": true,
+        "customBlockTypes": true,
+        "darkMode": true,
+        "addons": true
+      }
+    },
+    "metawarp": {
+      "name": "MetaWarp",
+      "short": "MW",
+      "url": "https://metawarp.org",
+      "github": "https://github.com/MetaWarp/MetaWarp",
+      "features": {
+        "compiler": false,
+        "unsandboxed": true,
+        "customDropdowns": false,
+        "dynamicMenus": false,
+        "webgl": true,
+        "extensions": true,
+        "maxClones": 300000,
+        "maxLists": 200000,
+        "cloudVariables": true,
+        "customBlockTypes": false,
+        "darkMode": true,
+        "addons": false
+      },
+      "restrictions": [
+        "Cannot define dropdowns that add/remove indexes dynamically",
+        "Menu items must be static at build time",
+        "Use string inputs with acceptReporters: true instead"
+      ]
+    },
+    "phosphor": {
+      "name": "Phosphor",
+      "short": "PH",
+      "url": "https://phosphor.github.io",
+      "github": "https://github.com/phosphor/phosphor",
+      "features": {
+        "compiler": false,
+        "unsandboxed": false,
+        "customDropdowns": false,
+        "dynamicMenus": false,
+        "webgl": false,
+        "extensions": false,
+        "maxClones": 300,
+        "maxLists": 200,
+        "cloudVariables": false,
+        "customBlockTypes": false,
+        "darkMode": false,
+        "addons": false
+      }
+    },
+    "forkphorus": {
+      "name": "Forkphorus",
+      "short": "FP",
+      "url": "https://forkphorus.github.io",
+      "github": "https://github.com/forkphorus/forkphorus",
+      "features": {
+        "compiler": false,
+        "unsandboxed": false,
+        "customDropdowns": false,
+        "dynamicMenus": false,
+        "webgl": false,
+        "extensions": false,
+        "maxClones": 300,
+        "maxLists": 200,
+        "cloudVariables": false,
+        "customBlockTypes": false,
+        "darkMode": false,
+        "addons": false
+      }
+    },
+    "scratch3": {
+      "name": "Scratch 3.0 (Official)",
+      "short": "S3",
+      "url": "https://scratch.mit.edu",
+      "github": "https://github.com/LLK/scratch-vm",
+      "features": {
+        "compiler": false,
+        "unsandboxed": false,
+        "customDropdowns": false,
+        "dynamicMenus": false,
+        "webgl": false,
+        "extensions": false,
+        "maxClones": 300,
+        "maxLists": 200,
+        "cloudVariables": true,
+        "customBlockTypes": false,
+        "darkMode": false,
+        "addons": false
+      }
+    }
+  },
+  "fractureReporters": [
+    "abs", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan",
+    "ln", "log", "epow", "pow", "mod", "round", "floor", "ceil",
+    "length", "letter", "join", "contains", "replace",
+    "listLength", "listContains", "listGet",
+    "vmVersion", "targetCount", "cloneCount"
+  ],
+  "compatibilityTiers": {
+    "tier1_allMods": ["scratch3", "phosphor", "forkphorus", "metawarp", "penguinmod", "turbowarp"],
+    "tier2_unsandboxed": ["metawarp", "penguinmod", "turbowarp"],
+    "tier3_fullFeatures": ["penguinmod", "turbowarp"],
+    "tier4_compiler": ["penguinmod", "turbowarp"]
+  }
+}

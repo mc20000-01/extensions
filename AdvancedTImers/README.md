@@ -1,6 +1,6 @@
 # Advanced Timers
 
-![version + downloads](https://twexts.sdisk.us/api/v2/badge/@sandisk/advancedtimers)
+<iframe src="https://marketplace.sdisk.us/embed/@sandisk/advancedtimers?theme=light&size=compact" width="360" height="80" title="Advanced Timers" loading="lazy" style="border:0;max-width:100%"></iframe>
 
 Named timers on `performance.now()`, reported in s, ms, µs or ns.
 
@@ -15,6 +15,6 @@ repeat it 100 or 1000 times inside the timer and divide.
 To time real block cost, run the blocks in a custom block set to run without
 screen refresh. Otherwise the number includes waiting for the next frame.
 
-    twext validate
-    twext build
-    twext dev
+    extend validate
+    extend build
+    extend dev

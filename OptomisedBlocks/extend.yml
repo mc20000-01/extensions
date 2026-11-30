@@ -1,0 +1,150 @@
+name: "Optimised Blocks"
+version: "0.2.0"
+description: "Compiled functions, all at once, and end-of-frame blocks"
+author: "sandisk/mc20000 jamie@sdisk.us"
+license: "Apache-2.0"
+
+entryPoint: "src/index.js"
+outputPath: "dist/extension.js"
+
+extension:
+  id: "optomisedblocks"
+  name: "Optomised Blocks"
+  className: "OptomisedBlocksExtension"
+  color1: "#10B981"
+  color2: "#059669"
+  color3: "#047857"
+  isUnsandboxed: true
+  menus:
+    fns:
+      acceptReporters: true
+      items:
+        - "names"
+    runModes:
+      acceptReporters: false
+      items:
+        - "now"
+        - "eof"
+
+blocks:
+  - blockType: button
+    text: "Make a Function"
+    func: make
+  - "---"
+  - blockType: label
+    text: "Run order"
+  - opcode: allAtOnce
+    blockType: cblock
+    branchCount: 1
+    text: "all at once"
+  - opcode: atEnd
+    blockType: cblock
+    branchCount: 1
+    text: "at end of frame"
+  - "---"
+  - blockType: label
+    text: "Functions"
+  - opcode: add
+    blockType: cblock
+    branchCount: 1
+    text: "add blocks to function [FUNC_NAME] { }"
+    arguments:
+      FUNC_NAME:
+        type: string
+        defaultValue: "myFunc"
+  - opcode: rm
+    blockType: command
+    text: "remove block [N] of function [FUNC_NAME]"
+    arguments:
+      N:
+        type: number
+        defaultValue: 1
+      FUNC_NAME:
+        type: string
+        defaultValue: "myFunc"
+  - opcode: rmRange
+    blockType: command
+    text: "remove blocks [A] to [B] of function [FUNC_NAME]"
+    arguments:
+      A:
+        type: number
+        defaultValue: 1
+      B:
+        type: number
+        defaultValue: 3
+      FUNC_NAME:
+        type: string
+        defaultValue: "myFunc"
+  - opcode: clear
+    blockType: command
+    text: "clear function [FUNC_NAME]"
+    arguments:
+      FUNC_NAME:
+        type: string
+        defaultValue: "myFunc"
+  - opcode: count
+    blockType: reporter
+    text: "block count in [FUNC_NAME]"
+    arguments:
+      FUNC_NAME:
+        type: string
+        defaultValue: "myFunc"
+  - opcode: run
+    blockType: command
+    text: "run function [FUNC_NAME] [RUN_MODE]"
+    arguments:
+      FUNC_NAME:
+        type: string
+        defaultValue: "myFunc"
+      RUN_MODE:
+        type: string
+        menu: runModes
+        defaultValue: "now"
+  - opcode: queueFn
+    blockType: command
+    text: "run function [FUNC_NAME] at end of frame"
+    arguments:
+      FUNC_NAME:
+        type: string
+        defaultValue: "myFunc"
+  - "---"
+  - blockType: label
+    text: "Function Definition Helpers"
+  - opcode: addInDef
+    blockType: command
+    text: "add blocks to function [FUNC_NAME] in this definition"
+    arguments:
+      FUNC_NAME:
+        type: string
+        defaultValue: "myFunc"
+  - opcode: rmInDef
+    blockType: command
+    text: "remove block [N] of function [FUNC_NAME] in this definition"
+    arguments:
+      N:
+        type: number
+        defaultValue: 1
+      FUNC_NAME:
+        type: string
+        defaultValue: "myFunc"
+  - opcode: clearInDef
+    blockType: command
+    text: "clear function [FUNC_NAME] in this definition"
+    arguments:
+      FUNC_NAME:
+        type: string
+        defaultValue: "myFunc"
+  - "---"
+  - blockType: label
+    text: "Function Settings"
+  - opcode: setDefaultRunMode
+    blockType: command
+    text: "set default run mode for [FUNC_NAME] to [MODE]"
+    arguments:
+      FUNC_NAME:
+        type: string
+        defaultValue: "myFunc"
+      MODE:
+        type: string
+        menu: runModes
+        defaultValue: "now"
