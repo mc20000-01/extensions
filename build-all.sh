@@ -13,7 +13,7 @@ else
 fi
 
 # List of extensions to build (directories with extend.yml)
-EXTENSIONS=(SenseColor AdvancedTImers OptomisedBlocks moremaths comments VMTools)
+EXTENSIONS=(SenseColor AdvancedTImers OptomisedBlocks moremaths comments VMTools ui)
 
 for d in "${EXTENSIONS[@]}"; do
   echo "== $d"

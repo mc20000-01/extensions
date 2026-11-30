@@ -1,0 +1,154 @@
+name: "UI"
+version: "0.1.0"
+description: "Minimal UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp"
+author: "sandisk/mc20000 jamie@sdisk.us"
+license: "Apache-2.0"
+
+entryPoint: "src/index.js"
+outputPath: "dist/extension.js"
+
+extension:
+  id: "ui"
+  name: "UI"
+  className: "UIExtension"
+  color1: "#7C3AED"
+  color2: "#6D28D9"
+  color3: "#5B21B6"
+  isUnsandboxed: true
+  menus:
+    dims:
+      items:
+        - "width"
+        - "height"
+    mods:
+      items:
+        - "turbowarp"
+        - "penguinmod"
+        - "mistwarp"
+        - "scratch3"
+    anchors:
+      items:
+        - "top-left"
+        - "top-right"
+        - "bottom-left"
+        - "bottom-right"
+        - "center"
+    shapes:
+      items:
+        - "rect"
+        - "circle"
+        - "line"
+        - "text"
+
+blocks:
+  - blockType: label
+    text: "Environment"
+  - opcode: getMod
+    blockType: reporter
+    text: "current mod"
+    disableMonitor: true
+  - opcode: isMod
+    blockType: boolean
+    text: "running in [MOD]?"
+    arguments:
+      MOD:
+        type: string
+        menu: mods
+        defaultValue: "turbowarp"
+  - opcode: stageSize
+    blockType: reporter
+    text: "stage [DIM]"
+    arguments:
+      DIM:
+        type: string
+        menu: dims
+        defaultValue: "width"
+  - "---"
+  - blockType: label
+    text: "Overlay panels"
+  - opcode: showPanel
+    blockType: command
+    text: "show panel [ID] at [ANCHOR] size [W] x [H]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+      ANCHOR:
+        type: string
+        menu: anchors
+        defaultValue: "top-left"
+      W:
+        type: number
+        defaultValue: 160
+      H:
+        type: number
+        defaultValue: 48
+  - opcode: setPanelText
+    blockType: command
+    text: "set panel [ID] text [TEXT]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: panelClicked
+    blockType: boolean
+    text: "panel [ID] clicked?"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+  - opcode: hidePanel
+    blockType: command
+    text: "hide panel [ID]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+  - "---"
+  - blockType: label
+    text: "Canvas rendering"
+  - opcode: drawShape
+    blockType: command
+    text: "draw [SHAPE] at [X] [Y] size [W] x [H] color [COLOR] text [TEXT]"
+    arguments:
+      SHAPE:
+        type: string
+        menu: shapes
+        defaultValue: "rect"
+      X:
+        type: number
+        defaultValue: 10
+      Y:
+        type: number
+        defaultValue: 10
+      W:
+        type: number
+        defaultValue: 40
+      H:
+        type: number
+        defaultValue: 40
+      COLOR:
+        type: color
+        defaultValue: "#ffffff"
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: clearOverlay
+    blockType: command
+    text: "clear overlay"
+  - "---"
+  - blockType: label
+    text: "Notifications"
+  - opcode: showToast
+    blockType: command
+    text: "show toast [TEXT] for [SECONDS] sec"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: "hello"
+      SECONDS:
+        type: number
+        defaultValue: 2
