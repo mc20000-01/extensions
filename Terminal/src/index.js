@@ -4,9 +4,15 @@ import { whenOutput } from "./blocks/whenOutput.js";
 import { lastOutputBlock } from "./blocks/lastOutputBlock.js";
 import { lastErrorBlock } from "./blocks/lastErrorBlock.js";
 import { lastExitCodeBlock } from "./blocks/lastExitCodeBlock.js";
+import { lastCommandBlock } from "./blocks/lastCommandBlock.js";
+import { lastDurationBlock } from "./blocks/lastDurationBlock.js";
 import { requestRunningBlock } from "./blocks/requestRunningBlock.js";
+import { isBridgeOnline } from "./blocks/isBridgeOnline.js";
+import { bridgeUrlBlock } from "./blocks/bridgeUrlBlock.js";
 import { clearOutputBlock } from "./blocks/clearOutputBlock.js";
 import { setBridgeUrlBlock } from "./blocks/setBridgeUrlBlock.js";
+import { setTimeoutBlock } from "./blocks/setTimeoutBlock.js";
+import { downloadServer, downloadRequirements } from "./methods.js";
 
 export { setup } from "./setup.js";
 
@@ -17,7 +23,17 @@ export const blocks = {
   lastOutputBlock,
   lastErrorBlock,
   lastExitCodeBlock,
+  lastCommandBlock,
+  lastDurationBlock,
   requestRunningBlock,
+  isBridgeOnline,
+  bridgeUrlBlock,
   clearOutputBlock,
   setBridgeUrlBlock,
+  setTimeoutBlock,
+};
+
+export const methods = {
+  downloadServer,
+  downloadRequirements,
 };

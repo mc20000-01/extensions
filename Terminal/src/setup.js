@@ -1,27 +1,81 @@
-export function setup() {
-  const extensionId = "terminal";
-  const { Cast } = Scratch;
-  const DEFAULT_BRIDGE_URL = "http://127.0.0.1:3050/run";
+import { readFileSync } from "node:fs";
 
-  let lastOutput = "";
-  let lastError = "";
-  let lastExitCode = null;
-  let requestRunning = false;
-  let bridgeUrl = DEFAULT_BRIDGE_URL;
+const serverSource = readFileSync(new URL("../server.py", import.meta.url), "utf8");
+const requirementsSource = readFileSync(
+  new URL("../requirements.txt", import.meta.url),
+  "utf8",
+);
 
-  const clearOutput = () => {
-    lastOutput = "";
-    lastError = "";
-    lastExitCode = null;
-  };
+export const setup = [
+  `const SERVER_SOURCE = ${JSON.stringify(serverSource)};`,
+  `const REQUIREMENTS_SOURCE = ${JSON.stringify(requirementsSource)};`,
+  function setup() {
+    const extensionId = "terminal";
+    const { Cast } = Scratch;
+    const DEFAULT_BRIDGE_URL = "http://127.0.0.1:3050/run";
+    const DEFAULT_TIMEOUT_MS = 30000;
+    const MAX_TIMEOUT_MS = 600000;
 
-  const fireOutput = () => {
-    const runtime = Scratch.vm && Scratch.vm.runtime;
-    if (!runtime) return;
-    runtime.startHats(extensionId + "_whenOutput");
-  };
+    let lastOutput = "";
+    let lastError = "";
+    let lastExitCode = null;
+    let lastCommand = "";
+    let lastDurationMs = 0;
+    let requestRunning = false;
+    let bridgeUrl = DEFAULT_BRIDGE_URL;
+    let timeoutMs = DEFAULT_TIMEOUT_MS;
 
-  const doFetch = (url, options) => Scratch.fetch(url, options);
+    const clearOutput = () => {
+      lastOutput = "";
+      lastError = "";
+      lastExitCode = null;
+      lastDurationMs = 0;
+    };
 
-  Scratch.vm.runtime.on("RUNTIME_DISPOSED", clearOutput);
-}
+    const bridgeBaseUrl = () => bridgeUrl.trim().replace(/\/+$/, "").replace(/\/run$/, "");
+
+    const fireOutput = () => {
+      const runtime = Scratch.vm && Scratch.vm.runtime;
+      if (!runtime) return;
+      runtime.startHats(extensionId + "_whenOutput");
+    };
+
+    const doFetch = (url, options) => Scratch.fetch(url, options);
+
+    const fetchWithTimeout = async (url, options, ms) => {
+      if (!ms || ms <= 0) return doFetch(url, options);
+
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      let timer;
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          if (controller) controller.abort();
+          reject(new Error(`request timed out after ${ms} ms`));
+        }, ms);
+      });
+
+      try {
+        return await Promise.race([
+          doFetch(url, controller ? { ...options, signal: controller.signal } : options),
+          timeout,
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const downloadText = (filename, text, mime) => {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    Scratch.vm.runtime.on("RUNTIME_DISPOSED", clearOutput);
+  },
+];

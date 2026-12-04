@@ -19,16 +19,28 @@ browser:
 
 Then load the built extension in TurboWarp, PenguinMod or MistWarp.
 
+The server reads `TERM_BRIDGE_HOST`, `TERM_BRIDGE_PORT`,
+`TERM_BRIDGE_MAX_OUTPUT` and `TERM_BRIDGE_TIMEOUT` from the environment. It
+serialises commands, keeps the shell alive between them, reports the real exit
+code, and exposes a `/health` endpoint used by the extension.
+
+You can also download the server and its requirements straight from the
+extension's palette with the **download bridge server** and
+**download requirements.txt** buttons.
+
 ## Blocks
 
 - `run command and wait [CMD]` reports the command's output.
 - `run command async [CMD]` runs the command without waiting.
 - `when terminal outputs` fires after every command.
-- `last terminal output`, `last terminal error` and `last exit code` report
-  the result of the most recent command.
+- `last terminal output`, `last terminal error`, `last exit code`,
+  `last command` and `last command duration (ms)` report the most recent run.
 - `command running?` is true while a command is in flight.
-- `clear terminal output` forgets the last result.
+- `bridge server online?` checks the `/health` endpoint.
+- `bridge url` reports the current address.
 - `set bridge url to [URL]` points the extension at another bridge.
+- `set command timeout to [MS] ms` changes the request timeout (0 disables it).
+- `clear terminal output` forgets the last result.
 
 ## Development
 

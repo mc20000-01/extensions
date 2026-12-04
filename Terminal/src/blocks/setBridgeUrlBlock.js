@@ -1,3 +1,4 @@
 export function setBridgeUrlBlock(args) {
-  bridgeUrl = Cast.toString(args.URL) || DEFAULT_BRIDGE_URL;
+  const url = Cast.toString(args.URL).trim();
+  bridgeUrl = url || DEFAULT_BRIDGE_URL;
 }

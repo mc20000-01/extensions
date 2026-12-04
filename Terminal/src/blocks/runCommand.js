@@ -1,35 +1,49 @@
 export async function runCommand(args) {
   const cmd = Cast.toString(args.CMD);
+  lastCommand = cmd;
+  lastOutput = "";
+  lastError = "";
+  lastExitCode = null;
   requestRunning = true;
+  const started = performance.now();
 
   try {
-    const res = await doFetch(bridgeUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ command: cmd }),
-    });
+    const res = await fetchWithTimeout(
+      bridgeUrl,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ command: cmd }),
+      },
+      timeoutMs,
+    );
 
+    const text = await res.text();
     let data;
     try {
-      data = await res.json();
+      data = JSON.parse(text);
     } catch {
-      data = { stdout: "", stderr: "", error: "invalid json response" };
+      data = { stdout: text };
+    }
+
+    if (!res.ok) {
+      throw new Error(data.error || `bridge returned HTTP ${res.status}`);
     }
 
     lastOutput = data.stdout ? String(data.stdout) : "";
     lastError = data.stderr || data.error || "";
     lastExitCode = typeof data.returncode === "number" ? data.returncode : null;
-    fireOutput();
+    if (data.truncated && !lastError) lastError = "output was truncated by the bridge";
   } catch (err) {
     lastOutput = "";
-    lastError = String(err);
+    lastError = String(err && err.message ? err.message : err);
     lastExitCode = null;
-    fireOutput();
   } finally {
+    lastDurationMs = performance.now() - started;
     requestRunning = false;
+    fireOutput();
   }
 
-  if (lastOutput.trim()) return lastOutput;
-  if (lastError.trim()) return lastError;
-  return "";
+  if (lastError.trim()) return lastOutput.trim() ? lastOutput : lastError;
+  return lastOutput;
 }

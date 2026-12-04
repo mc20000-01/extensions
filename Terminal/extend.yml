@@ -1,11 +1,16 @@
 name: "Terminal"
-version: "0.1.0"
+version: "0.2.0"
 description: "Run shell commands from TurboWarp through a local Python bridge"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "MIT"
 
 entryPoint: "src/index.js"
 outputPath: "dist/extension.js"
+
+pack:
+  include:
+    - "server.py"
+    - "requirements.txt"
 
 extension:
   id: "terminal"
@@ -16,6 +21,8 @@ extension:
   isUnsandboxed: true
 
 blocks:
+  - blockType: label
+    text: "Commands"
   - opcode: runCommand
     blockType: reporter
     text: "run command and wait [CMD]"
@@ -31,11 +38,12 @@ blocks:
         type: string
         defaultValue: "git status"
   - "---"
+  - blockType: label
+    text: "Output"
   - opcode: whenOutput
     blockType: event
     isEdgeActivated: false
     text: "when terminal outputs"
-  - "---"
   - opcode: lastOutputBlock
     blockType: reporter
     text: "last terminal output"
@@ -45,13 +53,27 @@ blocks:
   - opcode: lastExitCodeBlock
     blockType: reporter
     text: "last exit code"
+  - opcode: lastCommandBlock
+    blockType: reporter
+    text: "last command"
+  - opcode: lastDurationBlock
+    blockType: reporter
+    text: "last command duration (ms)"
   - opcode: requestRunningBlock
     blockType: boolean
     text: "command running?"
-  - "---"
   - opcode: clearOutputBlock
     blockType: command
     text: "clear terminal output"
+  - "---"
+  - blockType: label
+    text: "Connection"
+  - opcode: isBridgeOnline
+    blockType: boolean
+    text: "bridge server online?"
+  - opcode: bridgeUrlBlock
+    blockType: reporter
+    text: "bridge url"
   - opcode: setBridgeUrlBlock
     blockType: command
     text: "set bridge url to [URL]"
@@ -59,3 +81,19 @@ blocks:
       URL:
         type: string
         defaultValue: "http://127.0.0.1:3050/run"
+  - opcode: setTimeoutBlock
+    blockType: command
+    text: "set command timeout to [MS] ms"
+    arguments:
+      MS:
+        type: number
+        defaultValue: 30000
+  - "---"
+  - blockType: label
+    text: "Setup"
+  - blockType: button
+    text: "download bridge server"
+    func: downloadServer
+  - blockType: button
+    text: "download requirements.txt"
+    func: downloadRequirements
