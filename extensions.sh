@@ -78,7 +78,6 @@ extensions=()
 for config in */extend.yml; do
   [ -e "$config" ] || continue
   dir="${config%/extend.yml}"
-  [ "$dir" = "test-ext" ] && continue
   extensions+=("$dir")
 done
 
@@ -89,13 +88,14 @@ fi
 
 yaml_value() {
   local file="$1" key="$2"
-  grep -m1 "^[[:space:]]*${key}:" "$file" |
+  { grep -m1 "^[[:space:]]*${key}:" "$file" || true; } |
     sed "s/^[[:space:]]*${key}: *//" |
     tr -d "\"'" |
-    xargs
+    xargs || true
 }
 
 build_all() {
+  rm -rf build
   mkdir -p build
   for dir in "${extensions[@]}"; do
     echo "== $dir"
@@ -111,6 +111,9 @@ build_all() {
     fi
     version=$(yaml_value "$dir/extend.yml" version)
     ext_id=$(yaml_value "$dir/extend.yml" id)
+
+    [ -n "$ext_id" ] || { echo "  !! missing id in $dir/extend.yml" >&2; exit 1; }
+    [ -n "$version" ] || { echo "  !! missing version in $dir/extend.yml" >&2; exit 1; }
 
     if [ ! -f "$full_output" ]; then
       echo "  !! output not found: $full_output" >&2
