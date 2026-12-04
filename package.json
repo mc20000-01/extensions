@@ -1,22 +1,23 @@
 {
-  "name": "comments",
-  "version": "0.2.0",
-  "description": "a commeting extension for scratchVM mods",
+  "name": "extensions",
+  "version": "1.0.0",
+  "description": "Extensions for TurboWarp, PenguinMod and MistWarp",
   "license": "Apache-2.0",
   "author": "mc20000-01",
   "type": "module",
+  "private": true,
   "devDependencies": {
     "@triflare/extend": "^0.3.0",
     "scratch-vm": "^5.0.300"
   },
   "scripts": {
-    "build:comments": "extend build --config comments/extend.yml",
-    "build:moremaths": "extend build --config moremaths/extend.yml",
-    "build:terminal": "extend build --config Terminal/extend.yml",
+    "build": "./extensions.sh --build",
+    "publish": "./extensions.sh --publish",
+    "release": "./extensions.sh --release",
     "test:moremaths": "node moremaths/test/run.mjs audit.mjs",
     "test:moremaths:fuzz": "node moremaths/test/fuzz.mjs",
     "test:moremaths:timing": "node moremaths/test/timing.mjs",
     "test:moremaths:vm": "node moremaths/test/vm-load.mjs",
-    "test:moremaths:all": "npm run build:moremaths && npm run test:moremaths && npm run test:moremaths:vm && npm run test:moremaths:fuzz && npm run test:moremaths:timing"
+    "test:moremaths:all": "extend build --config moremaths/extend.yml && npm run test:moremaths && npm run test:moremaths:vm && npm run test:moremaths:fuzz && npm run test:moremaths:timing"
   }
 }

@@ -2,13 +2,7 @@
 
 TurboWarp, PenguinMod and MistWarp extensions.
 
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/advancedtimers?theme=light&size=compact" width="360" height="80" title="Advanced Timers" loading="lazy" style="border:0;max-width:100%"></iframe>
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/moremaths?theme=light&size=compact" width="360" height="80" title="More Maths" loading="lazy" style="border:0;max-width:100%"></iframe>
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/optomisedblocks?theme=light&size=compact" width="360" height="80" title="Optomised Blocks" loading="lazy" style="border:0;max-width:100%"></iframe>
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/sensecolor?theme=light&size=compact" width="360" height="80" title="Sense Color" loading="lazy" style="border:0;max-width:100%"></iframe>
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/comments?theme=light&size=compact" width="360" height="80" title="Comments" loading="lazy" style="border:0;max-width:100%"></iframe>
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/ui?theme=light&size=compact" width="360" height="80" title="UI" loading="lazy" style="border:0;max-width:100%"></iframe>
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/terminal?theme=light&size=compact" width="360" height="80" title="Terminal" loading="lazy" style="border:0;max-width:100%"></iframe>
+**Site:** https://exts.sdisk.us
 
 | Extension                           | What it does                                                                                    |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -19,8 +13,26 @@ TurboWarp, PenguinMod and MistWarp extensions.
 | [Comments](comments)                | Comment blocks that hold a note and do nothing.                                                 |
 | [UI](ui)                            | Stage-bound panels, buttons, sliders, inputs, dropdowns, progress bars and canvas rendering.      |
 | [Terminal](Terminal)                | Runs persistent shell commands through a local Python bridge.                                    |
+| [VM Tools](VMTools)                 | VM introspection, frame capture, and cross-mod compatibility tools.                             |
 
-Build one of them with `extend build` in its folder, or build everything with
-`./build-all.sh`. `./make-all.sh --authed -m "message"` (or `--token TOKEN`
-instead of `--authed`) builds and publishes every extension, then commits and
-pushes.
+## Build and ship
+
+Everything goes through one script:
+
+```sh
+./extensions.sh                  # validate and build every extension into build/
+./extensions.sh --publish        # build and publish to the marketplace
+./extensions.sh --release        # build and make a GitHub release for HEAD
+./extensions.sh --commit "msg" --push
+```
+
+Combine actions and pass `--token TOKEN` when you do not want to use the saved
+`extend login` session. `--help` lists every flag.
+
+Every extension also builds on its own with `extend build` inside its folder.
+
+## Site
+
+`index.html` is the dark landing page served by GitHub Pages at
+https://exts.sdisk.us. It links every extension to the marketplace, its source,
+and its latest release download.
