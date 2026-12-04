@@ -1,0 +1,61 @@
+name: "Terminal"
+version: "0.1.0"
+description: "Run shell commands from TurboWarp through a local Python bridge"
+author: "sandisk/mc20000 jamie@sdisk.us"
+license: "MIT"
+
+entryPoint: "src/index.js"
+outputPath: "dist/extension.js"
+
+extension:
+  id: "terminal"
+  name: "Terminal"
+  className: "TerminalExtension"
+  color1: "#4a90e2"
+  color2: "#3a78c2"
+  isUnsandboxed: true
+
+blocks:
+  - opcode: runCommand
+    blockType: reporter
+    text: "run command and wait [CMD]"
+    arguments:
+      CMD:
+        type: string
+        defaultValue: "ls"
+  - opcode: runCommandAsync
+    blockType: command
+    text: "run command async [CMD]"
+    arguments:
+      CMD:
+        type: string
+        defaultValue: "git status"
+  - "---"
+  - opcode: whenOutput
+    blockType: event
+    isEdgeActivated: false
+    text: "when terminal outputs"
+  - "---"
+  - opcode: lastOutputBlock
+    blockType: reporter
+    text: "last terminal output"
+  - opcode: lastErrorBlock
+    blockType: reporter
+    text: "last terminal error"
+  - opcode: lastExitCodeBlock
+    blockType: reporter
+    text: "last exit code"
+  - opcode: requestRunningBlock
+    blockType: boolean
+    text: "command running?"
+  - "---"
+  - opcode: clearOutputBlock
+    blockType: command
+    text: "clear terminal output"
+  - opcode: setBridgeUrlBlock
+    blockType: command
+    text: "set bridge url to [URL]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: "http://127.0.0.1:3050/run"

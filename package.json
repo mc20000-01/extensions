@@ -12,6 +12,7 @@
   "scripts": {
     "build:comments": "extend build --config comments/extend.yml",
     "build:moremaths": "extend build --config moremaths/extend.yml",
+    "build:terminal": "extend build --config Terminal/extend.yml",
     "test:moremaths": "node moremaths/test/run.mjs audit.mjs",
     "test:moremaths:fuzz": "node moremaths/test/fuzz.mjs",
     "test:moremaths:timing": "node moremaths/test/timing.mjs",

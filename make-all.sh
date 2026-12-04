@@ -71,7 +71,7 @@ else
   EXTEND=(npx --yes @triflare/extend)
 fi
 
-EXTENSIONS=(SenseColor AdvancedTImers OptomisedBlocks moremaths comments VMTools ui)
+EXTENSIONS=(SenseColor AdvancedTImers OptomisedBlocks moremaths comments VMTools Terminal ui)
 
 count=0
 for d in "${EXTENSIONS[@]}"; do
