@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Optional release tag. Defaults to the commit hash."
+        description: "Optional release tag. Defaults to build-<commit hash>."
         required: false
 
 permissions:
@@ -52,7 +52,7 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || github.sha }}
+          tag_name: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || format('build-{0}', github.sha) }}
           name: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || github.sha }}
           files: build/*.js
           generate_release_notes: true
