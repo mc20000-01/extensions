@@ -3,274 +3,123 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0a0d12" />
-    <meta name="description" content="Small, focused extensions for TurboWarp, PenguinMod and MistWarp." />
-    <title>exts.sdisk.us — Scratch mod extensions</title>
+    <meta name="theme-color" content="#111" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Cpath d='M18 22h28M18 32h20M18 42h24' stroke='%236cf' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <title>exts.sdisk.us — extensions</title>
     <style>
-      :root {
-        color-scheme: dark;
-        --bg: #0a0d12;
-        --panel: #111720;
-        --line: #232d3b;
-        --text: #e8eef7;
-        --muted: #8e9aad;
-        --accent: #4a90e2;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--text);
-        font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
-      }
-      a { color: inherit; text-decoration: none; }
-      .wrap { width: min(100% - 32px, 1080px); margin: auto; }
-      header { border-bottom: 1px solid var(--line); }
-      .header-inner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        min-height: 64px;
-      }
-      .brand { font: 700 1rem ui-monospace, monospace; }
-      .brand span { color: var(--muted); font-weight: 400; }
-      nav { display: flex; gap: 16px; color: var(--muted); font-size: 0.9rem; }
-      nav a:hover { color: var(--text); }
-      main { padding: 56px 0 72px; }
-      .hero { max-width: 720px; padding-bottom: 48px; }
-      .hero h1 {
-        margin: 0;
-        font-size: clamp(2.4rem, 6vw, 4rem);
-        line-height: 1.05;
-        letter-spacing: -0.04em;
-      }
-      .hero p { color: var(--muted); font-size: 1.05rem; }
-      .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; }
-      .button {
-        display: inline-block;
-        padding: 9px 14px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--panel);
-        font-size: 0.85rem;
-        font-weight: 600;
-      }
-      .button:hover { border-color: var(--accent); }
-      .button.primary { border-color: var(--accent); background: var(--accent); color: #06101c; }
-      h2 {
-        margin: 0 0 18px;
-        padding-bottom: 14px;
-        border-bottom: 1px solid var(--line);
-        font-size: 1.05rem;
-      }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-        gap: 14px;
-      }
-      .card {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        padding: 18px;
-        border: 1px solid var(--line);
-        border-top: 2px solid var(--accent);
-        border-radius: 12px;
-        background: var(--panel);
-      }
-      .card h3 { margin: 0; font-size: 1rem; }
-      .card p { flex: 1; margin: 0; color: var(--muted); font-size: 0.88rem; }
-      .version { color: var(--muted); font: 0.75rem ui-monospace, monospace; }
-      .link { color: var(--muted); font-size: 0.78rem; text-decoration: underline; text-underline-offset: 3px; }
-      .link:hover { color: var(--text); }
-      .load {
-        margin-top: 48px;
-        padding: 22px;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        background: var(--panel);
-      }
-      .load p, .load li { color: var(--muted); font-size: 0.9rem; }
-      .load ol { padding-left: 20px; }
-      .code { display: flex; gap: 8px; margin-top: 14px; }
-      .code code {
-        flex: 1;
-        min-width: 0;
-        overflow-x: auto;
-        padding: 10px 12px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--bg);
-        font-size: 0.8rem;
-        white-space: nowrap;
-      }
-      footer { padding: 24px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.82rem; }
-      .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
-      .links { display: flex; gap: 14px; }
-      .links a:hover { color: var(--text); }
-      @media (max-width: 600px) {
-        nav { display: none; }
-        .code { display: block; }
-        .code .button { margin-top: 8px; }
-      }
+      body { max-width: 900px; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif; background: #111; color: #eee; }
+      a { color: #6cf; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+      article { border: 1px solid #333; border-radius: 8px; padding: 1rem; }
+      small { color: #999; font-weight: 400; }
+      pre { overflow: auto; padding: 1rem; border: 1px solid #333; border-radius: 8px; }
+      footer { margin-top: 2rem; border-top: 1px solid #333; padding-top: 1rem; }
     </style>
   </head>
   <body>
     <header>
-      <div class="wrap header-inner">
-        <a class="brand" href="/">exts<span>.sdisk.us</span></a>
-        <nav>
-          <a href="#extensions">Extensions</a>
-          <a href="https://marketplace.sdisk.us">Marketplace</a>
-          <a href="https://github.com/mc20000-01/extensions">GitHub</a>
-        </nav>
-      </div>
+      <h1>exts.sdisk.us</h1>
+      <p>
+        Extensions for TurboWarp, PenguinMod and MistWarp.
+        <a href="https://marketplace.sdisk.us">Marketplace</a> ·
+        <a href="https://github.com/mc20000-01/extensions">GitHub</a>
+      </p>
     </header>
 
-    <main class="wrap">
-      <section class="hero">
-        <h1>Extensions for Scratch mods.</h1>
-        <p>
-          Small, focused extensions built with Triflare Extend. Grab one from the marketplace or load
-          the latest build straight from a URL.
-        </p>
-        <div class="actions">
-          <a class="button primary" href="#extensions">Browse extensions</a>
-          <a class="button" href="https://marketplace.sdisk.us">Open marketplace</a>
-        </div>
-      </section>
+    <main>
+      <h2>Extensions</h2>
+      <div class="grid">
+        <article>
+          <h3>Advanced Timers <small>v0.1.1</small></h3>
+          <p>Named timers on <code>performance.now()</code>, reported in s, ms, µs or ns.</p>
+          <p>
+            <a href="https://marketplace.sdisk.us/@sandisk/advancedtimers">Marketplace</a> ·
+            <a href="https://github.com/mc20000-01/extensions/releases/latest/download/advancedtimers-latest.js">Download</a> ·
+            <a href="https://github.com/mc20000-01/extensions/tree/main/AdvancedTImers">Source</a>
+          </p>
+        </article>
 
-      <section id="extensions">
-        <h2>All extensions</h2>
-        <div class="grid">
-          <article class="card" style="--accent: #3b82f6">
-            <span class="version">Advanced Timers · v0.1.1</span>
-            <h3>Advanced Timers</h3>
-            <p>Named timers on <code>performance.now()</code>, reported in s, ms, µs or ns.</p>
-            <div class="actions">
-              <a class="button" href="https://marketplace.sdisk.us/@sandisk/advancedtimers">Marketplace</a>
-              <a class="button" href="https://github.com/mc20000-01/extensions/releases/latest/download/advancedtimers-latest.js">Download</a>
-              <a class="link" href="https://github.com/mc20000-01/extensions/tree/main/AdvancedTImers">Source</a>
-            </div>
-          </article>
+        <article>
+          <h3>Comments <small>v0.3.1</small></h3>
+          <p>Comment blocks that hold a note and do nothing.</p>
+          <p>
+            <a href="https://marketplace.sdisk.us/@sandisk/comments">Marketplace</a> ·
+            <a href="https://github.com/mc20000-01/extensions/releases/latest/download/comments-latest.js">Download</a> ·
+            <a href="https://github.com/mc20000-01/extensions/tree/main/comments">Source</a>
+          </p>
+        </article>
 
-          <article class="card" style="--accent: #a2b0ba">
-            <span class="version">Comments · v0.3.1</span>
-            <h3>Comments</h3>
-            <p>Comment blocks that hold a note and do nothing.</p>
-            <div class="actions">
-              <a class="button" href="https://marketplace.sdisk.us/@sandisk/comments">Marketplace</a>
-              <a class="button" href="https://github.com/mc20000-01/extensions/releases/latest/download/comments-latest.js">Download</a>
-              <a class="link" href="https://github.com/mc20000-01/extensions/tree/main/comments">Source</a>
-            </div>
-          </article>
+        <article>
+          <h3>More Maths <small>v0.1.2</small></h3>
+          <p>583 blocks of advanced maths: trigonometry, statistics, units, distributions, physics and more.</p>
+          <p>
+            <a href="https://marketplace.sdisk.us/@sandisk/moremaths">Marketplace</a> ·
+            <a href="https://github.com/mc20000-01/extensions/releases/latest/download/moremaths-latest.js">Download</a> ·
+            <a href="https://github.com/mc20000-01/extensions/tree/main/moremaths">Source</a>
+          </p>
+        </article>
 
-          <article class="card" style="--accent: #0aa2c0">
-            <span class="version">More Maths · v0.1.2</span>
-            <h3>More Maths</h3>
-            <p>583 blocks of advanced maths: trigonometry, statistics, units, distributions, physics and more.</p>
-            <div class="actions">
-              <a class="button" href="https://marketplace.sdisk.us/@sandisk/moremaths">Marketplace</a>
-              <a class="button" href="https://github.com/mc20000-01/extensions/releases/latest/download/moremaths-latest.js">Download</a>
-              <a class="link" href="https://github.com/mc20000-01/extensions/tree/main/moremaths">Source</a>
-            </div>
-          </article>
+        <article>
+          <h3>Optomised Blocks <small>v0.2.0</small></h3>
+          <p><code>all at once</code>, <code>at end of frame</code> and named functions for TurboWarp.</p>
+          <p>
+            <a href="https://marketplace.sdisk.us/@sandisk/optomisedblocks">Marketplace</a> ·
+            <a href="https://github.com/mc20000-01/extensions/releases/latest/download/optomisedblocks-latest.js">Download</a> ·
+            <a href="https://github.com/mc20000-01/extensions/tree/main/OptomisedBlocks">Source</a>
+          </p>
+        </article>
 
-          <article class="card" style="--accent: #10b981">
-            <span class="version">Optomised Blocks · v0.2.0</span>
-            <h3>Optomised Blocks</h3>
-            <p><code>all at once</code>, <code>at end of frame</code> and named functions for TurboWarp.</p>
-            <div class="actions">
-              <a class="button" href="https://marketplace.sdisk.us/@sandisk/optomisedblocks">Marketplace</a>
-              <a class="button" href="https://github.com/mc20000-01/extensions/releases/latest/download/optomisedblocks-latest.js">Download</a>
-              <a class="link" href="https://github.com/mc20000-01/extensions/tree/main/OptomisedBlocks">Source</a>
-            </div>
-          </article>
+        <article>
+          <h3>Sense Color <small>v0.1.1</small></h3>
+          <p>Reports the average color under a sprite, with a cached backdrop.</p>
+          <p>
+            <a href="https://marketplace.sdisk.us/@sandisk/sensecolor">Marketplace</a> ·
+            <a href="https://github.com/mc20000-01/extensions/releases/latest/download/sensecolor-latest.js">Download</a> ·
+            <a href="https://github.com/mc20000-01/extensions/tree/main/SenseColor">Source</a>
+          </p>
+        </article>
 
-          <article class="card" style="--accent: #e8590c">
-            <span class="version">Sense Color · v0.1.1</span>
-            <h3>Sense Color</h3>
-            <p>Reports the average color under a sprite, with a cached backdrop.</p>
-            <div class="actions">
-              <a class="button" href="https://marketplace.sdisk.us/@sandisk/sensecolor">Marketplace</a>
-              <a class="button" href="https://github.com/mc20000-01/extensions/releases/latest/download/sensecolor-latest.js">Download</a>
-              <a class="link" href="https://github.com/mc20000-01/extensions/tree/main/SenseColor">Source</a>
-            </div>
-          </article>
+        <article>
+          <h3>Terminal <small>v0.2.0</small></h3>
+          <p>Runs persistent shell commands through a local Python bridge.</p>
+          <p>
+            <a href="https://marketplace.sdisk.us/@sandisk/terminal">Marketplace</a> ·
+            <a href="https://github.com/mc20000-01/extensions/releases/latest/download/terminal-latest.js">Download</a> ·
+            <a href="https://github.com/mc20000-01/extensions/tree/main/Terminal">Source</a>
+          </p>
+        </article>
 
-          <article class="card" style="--accent: #4a90e2">
-            <span class="version">Terminal · v0.2.0</span>
-            <h3>Terminal</h3>
-            <p>Runs persistent shell commands through a local Python bridge.</p>
-            <div class="actions">
-              <a class="button" href="https://marketplace.sdisk.us/@sandisk/terminal">Marketplace</a>
-              <a class="button" href="https://github.com/mc20000-01/extensions/releases/latest/download/terminal-latest.js">Download</a>
-              <a class="link" href="https://github.com/mc20000-01/extensions/tree/main/Terminal">Source</a>
-            </div>
-          </article>
+        <article>
+          <h3>UI <small>v0.1.2</small></h3>
+          <p>Stage-bound panels, buttons, sliders, inputs, dropdowns, progress bars and canvas rendering.</p>
+          <p>
+            <a href="https://marketplace.sdisk.us/@sandisk/ui">Marketplace</a> ·
+            <a href="https://github.com/mc20000-01/extensions/releases/latest/download/ui-latest.js">Download</a> ·
+            <a href="https://github.com/mc20000-01/extensions/tree/main/ui">Source</a>
+          </p>
+        </article>
 
-          <article class="card" style="--accent: #7c3aed">
-            <span class="version">UI · v0.1.2</span>
-            <h3>UI</h3>
-            <p>Stage-bound panels, buttons, sliders, inputs, dropdowns, progress bars and canvas rendering.</p>
-            <div class="actions">
-              <a class="button" href="https://marketplace.sdisk.us/@sandisk/ui">Marketplace</a>
-              <a class="button" href="https://github.com/mc20000-01/extensions/releases/latest/download/ui-latest.js">Download</a>
-              <a class="link" href="https://github.com/mc20000-01/extensions/tree/main/ui">Source</a>
-            </div>
-          </article>
+        <article>
+          <h3>VM Tools <small>v0.1.0</small></h3>
+          <p>VM introspection, frame capture, and cross-mod compatibility tools.</p>
+          <p>
+            <a href="https://marketplace.sdisk.us/@sandisk/vmtools">Marketplace</a> ·
+            <a href="https://github.com/mc20000-01/extensions/releases/latest/download/vmtools-latest.js">Download</a> ·
+            <a href="https://github.com/mc20000-01/extensions/tree/main/VMTools">Source</a>
+          </p>
+        </article>
+      </div>
 
-          <article class="card" style="--accent: #8b5cf6">
-            <span class="version">VM Tools · v0.1.0</span>
-            <h3>VM Tools</h3>
-            <p>VM introspection, frame capture, and cross-mod compatibility tools.</p>
-            <div class="actions">
-              <a class="button" href="https://marketplace.sdisk.us/@sandisk/vmtools">Marketplace</a>
-              <a class="button" href="https://github.com/mc20000-01/extensions/releases/latest/download/vmtools-latest.js">Download</a>
-              <a class="link" href="https://github.com/mc20000-01/extensions/tree/main/VMTools">Source</a>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section class="load">
-        <h2>Load from URL</h2>
-        <p>Use a latest build link anywhere a custom extension URL is accepted.</p>
-        <ol>
-          <li>Open TurboWarp, PenguinMod or MistWarp.</li>
-          <li>Choose <strong>Load extension from URL</strong>.</li>
-          <li>Paste the download link for the extension you want.</li>
-        </ol>
-        <div class="code">
-          <code id="load-url">https://github.com/mc20000-01/extensions/releases/latest/download/terminal-latest.js</code>
-          <button class="button" id="copy-load" type="button">Copy</button>
-        </div>
-      </section>
+      <h2>Load from URL</h2>
+      <p>Open TurboWarp, PenguinMod or MistWarp, choose <strong>Load extension from URL</strong>, then paste a download link. For example:</p>
+      <pre><code>https://github.com/mc20000-01/extensions/releases/latest/download/terminal-latest.js</code></pre>
     </main>
 
     <footer>
-      <div class="wrap footer-inner">
-        <span>exts.sdisk.us — extensions for Scratch mods</span>
-        <div class="links">
-          <a href="https://marketplace.sdisk.us">Marketplace</a>
-          <a href="https://github.com/mc20000-01/extensions">GitHub</a>
-        </div>
-      </div>
+      <p>exts.sdisk.us — extensions for Scratch mods</p>
     </footer>
-
-    <script>
-      const button = document.getElementById("copy-load");
-      const target = document.getElementById("load-url");
-      button.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(target.textContent.trim());
-          button.textContent = "Copied";
-        } catch {
-          button.textContent = "Copy failed";
-        }
-        setTimeout(() => (button.textContent = "Copy"), 1400);
-      });
-    </script>
   </body>
 </html>
