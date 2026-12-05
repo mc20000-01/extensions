@@ -1,0 +1,155 @@
+name: "Drives"
+version: "0.1.0"
+description: "An encrypted virtual filesystem with drives, mounts, folders, files, links and vfs"
+author: "sandisk/mc20000 jamie@sdisk.us"
+license: "Apache-2.0"
+
+entryPoint: "src/index.js"
+outputPath: "dist/extension.js"
+
+extension:
+  id: "drives"
+  name: "Drives"
+  className: "DrivesExtension"
+  color1: "#EF4444"
+  color2: "#DC2626"
+  color3: "#B91C1C"
+  isUnsandboxed: true
+  menus:
+    makeTypes:
+      acceptReporters: true
+      items:
+        - "drive"
+        - "mount"
+        - "folder"
+        - "file"
+        - "link"
+        - "vfs"
+    lockTypes:
+      acceptReporters: true
+      items:
+        - "full"
+        - "see"
+        - "edit"
+        - "none"
+    readFields:
+      acceptReporters: true
+      items:
+        - "content"
+        - "data"
+        - "created"
+        - "edited"
+        - "count"
+        - "size"
+        - "type"
+        - "name"
+        - "path"
+        - "locked"
+        - "owner"
+        - "target"
+        - "children"
+    storageModes:
+      acceptReporters: true
+      items:
+        - "memory"
+        - "localstorage"
+        - "indexeddb"
+
+blocks:
+  - blockType: label
+    text: "Filesystem"
+  - opcode: make
+    blockType: command
+    text: "make [TYPE] path [PATH] name [NAME]"
+    arguments:
+      TYPE:
+        type: string
+        menu: makeTypes
+        defaultValue: "folder"
+      PATH:
+        type: string
+        defaultValue: ""
+      NAME:
+        type: string
+        defaultValue: ""
+  - opcode: edit
+    blockType: command
+    text: "edit [PATH] data [DATA]"
+    arguments:
+      PATH:
+        type: string
+        defaultValue: ""
+      DATA:
+        type: string
+        defaultValue: ""
+  - opcode: remove
+    blockType: command
+    text: "remove [PATH]"
+    arguments:
+      PATH:
+        type: string
+        defaultValue: ""
+  - opcode: read
+    blockType: reporter
+    text: "read [FIELD] of [PATH]"
+    arguments:
+      FIELD:
+        type: string
+        menu: readFields
+        defaultValue: "content"
+      PATH:
+        type: string
+        defaultValue: ""
+  - "---"
+  - blockType: label
+    text: "Locks"
+  - opcode: lock
+    blockType: command
+    text: "lock [PATH] as [MODE] with [PASSWORD]"
+    arguments:
+      PATH:
+        type: string
+        defaultValue: ""
+      MODE:
+        type: string
+        menu: lockTypes
+        defaultValue: "full"
+      PASSWORD:
+        type: string
+        defaultValue: ""
+  - opcode: authenticate
+    blockType: reporter
+    text: "authenticate [PASSWORD]"
+    arguments:
+      PASSWORD:
+        type: string
+        defaultValue: ""
+  - opcode: deauth
+    blockType: command
+    text: "deauth [AUTHID]"
+    arguments:
+      AUTHID:
+        type: string
+        defaultValue: ""
+  - "---"
+  - blockType: label
+    text: "Storage"
+  - opcode: setStorageMode
+    blockType: command
+    text: "set storage mode [MODE]"
+    arguments:
+      MODE:
+        type: string
+        menu: storageModes
+        defaultValue: "memory"
+  - opcode: exportDrives
+    blockType: reporter
+    text: "export drives"
+    disableMonitor: true
+  - opcode: importDrives
+    blockType: command
+    text: "import drives [DATA]"
+    arguments:
+      DATA:
+        type: string
+        defaultValue: ""

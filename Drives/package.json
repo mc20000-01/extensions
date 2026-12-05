@@ -1,0 +1,13 @@
+{
+  "name": "drives",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An encrypted virtual filesystem with drives, mounts, folders, files, links and vfs",
+  "scripts": {
+    "validate": "extend validate",
+    "build": "extend build",
+    "dev": "extend dev",
+    "release": "extend publish"
+  }
+}
