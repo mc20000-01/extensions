@@ -1,5 +1,7 @@
 # VM Tools
 
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/vmtools)](https://marketplace.sdisk.us/@sandisk/vmtools)
+
 Unsandboxed TurboWarp extension for VM introspection, frame capture, and cross-mod compatibility.
 
 ## Features

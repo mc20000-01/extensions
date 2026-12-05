@@ -1,6 +1,6 @@
 # Sense Color
 
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/sensecolor?theme=light&size=compact" width="360" height="80" title="Sense Color" loading="lazy" style="border:0;max-width:100%"></iframe>
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/sensecolor)](https://marketplace.sdisk.us/@sandisk/sensecolor)
 
 TurboWarp extension with one reporter, `color under me`. It returns the
 average hex color of the pixels under the sprite. Pixels offstage are not

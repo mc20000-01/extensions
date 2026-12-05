@@ -1,6 +1,6 @@
 # Comments
 
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/comments?theme=light&size=compact" width="360" height="80" title="Comments" loading="lazy" style="border:0;max-width:100%"></iframe>
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/comments)](https://marketplace.sdisk.us/@sandisk/comments)
 
 Comments for Scratch mods. The blocks do nothing except hold a note, so
 blocks that were deleted from a project can be left in place.

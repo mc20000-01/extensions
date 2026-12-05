@@ -1,6 +1,6 @@
 # UI
 
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/ui?theme=light&size=compact" width="360" height="80" title="UI" loading="lazy" style="border:0;max-width:100%"></iframe>
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/ui)](https://marketplace.sdisk.us/@sandisk/ui)
 
 A stage-bound UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp.
 It detects the current mod, exposes stage dimensions, and places every element

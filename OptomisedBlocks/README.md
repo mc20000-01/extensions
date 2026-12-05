@@ -1,6 +1,6 @@
 # Optimised Blocks
 
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/optomisedblocks?theme=light&size=compact" width="360" height="80" title="Optomised Blocks" loading="lazy" style="border:0;max-width:100%"></iframe>
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/optomisedblocks)](https://marketplace.sdisk.us/@sandisk/optomisedblocks)
 
 Unsandboxed TurboWarp extension.
 

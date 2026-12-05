@@ -1,6 +1,6 @@
 # Terminal
 
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/terminal?theme=light&size=compact" width="360" height="80" title="Terminal" loading="lazy" style="border:0;max-width:100%"></iframe>
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/terminal)](https://marketplace.sdisk.us/@sandisk/terminal)
 
 Run shell commands from TurboWarp through a small local Python bridge. Shell
 sessions persist, so `cd` and other state carry between commands. Output can be

@@ -1,6 +1,6 @@
 # More Maths
 
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/moremaths?theme=light&size=compact" width="360" height="80" title="More Maths" loading="lazy" style="border:0;max-width:100%"></iframe>
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/moremaths)](https://marketplace.sdisk.us/@sandisk/moremaths)
 
 583 blocks of advanced maths for TurboWarp. Everything is unsandboxed, so the
 blocks can use lists, the `util` object and real `Math` calls.

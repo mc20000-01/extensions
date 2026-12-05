@@ -1,6 +1,6 @@
 # Drives
 
-<iframe src="https://marketplace.sdisk.us/embed/@sandisk/drives?theme=light&size=compact" width="360" height="80" title="Drives" loading="lazy" style="border:0;max-width:100%"></iframe>
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/drives)](https://marketplace.sdisk.us/@sandisk/drives)
 
 An encrypted virtual filesystem for TurboWarp, PenguinMod and MistWarp.
 
