@@ -1,5 +1,5 @@
 name: "UI"
-version: "0.1.2"
+version: "0.2.0"
 description: "Stage-bound UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
@@ -55,6 +55,19 @@ extension:
         - "dropdown"
         - "listbox"
         - "progress"
+        - "spinner"
+        - "badge"
+        - "card"
+        - "divider"
+        - "spacer"
+        - "tabs"
+        - "menu"
+        - "toolbar"
+        - "terminal"
+        - "table"
+        - "tree"
+        - "modal"
+        - "file"
     shapes:
       items:
         - "rect"
@@ -161,6 +174,81 @@ blocks:
       OPTIONS:
         type: string
         defaultValue: "one|two"
+  - opcode: setUIText
+    blockType: command
+    text: "set [ID] text to [TEXT]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: appendUI
+    blockType: command
+    text: "append [TEXT] to [ID]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: clearTerminal
+    blockType: command
+    text: "clear terminal [ID]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "console"
+  - opcode: setUITable
+    blockType: command
+    text: "set table [ID] rows [ROWS]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "table"
+      ROWS:
+        type: string
+        defaultValue: "Name|Value;Score|10"
+  - opcode: setUITree
+    blockType: command
+    text: "set tree [ID] nodes [NODES]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "tree"
+      NODES:
+        type: string
+        defaultValue: "Root|-Child|--Leaf|Root 2"
+  - opcode: moveUI
+    blockType: command
+    text: "move [ID] to [X] [Y] size [W] x [H]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+      X:
+        type: number
+        defaultValue: 10
+      Y:
+        type: number
+        defaultValue: 10
+      W:
+        type: number
+        defaultValue: 160
+      H:
+        type: number
+        defaultValue: 40
+  - opcode: setUIEnabled
+    blockType: command
+    text: "set [ID] enabled [ENABLED]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "hud"
+      ENABLED:
+        type: boolean
   - opcode: showUI
     blockType: command
     text: "show [ID]"
@@ -261,6 +349,22 @@ blocks:
       TEXT:
         type: string
         defaultValue: "hello"
+      SECONDS:
+        type: number
+        defaultValue: 2
+  - opcode: showTooltip
+    blockType: command
+    text: "show tooltip [TEXT] at [X] [Y] for [SECONDS] sec"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: "tooltip"
+      X:
+        type: number
+        defaultValue: 10
+      Y:
+        type: number
+        defaultValue: 10
       SECONDS:
         type: number
         defaultValue: 2

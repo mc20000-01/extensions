@@ -8,6 +8,13 @@ import { uiChanged } from "./blocks/uiChanged.js";
 import { removeUI } from "./blocks/removeUI.js";
 import { clearUI } from "./blocks/clearUI.js";
 import { setUIOptions } from "./blocks/setUIOptions.js";
+import { setUIText } from "./blocks/setUIText.js";
+import { appendUI } from "./blocks/appendUI.js";
+import { clearTerminal } from "./blocks/clearTerminal.js";
+import { setUITable } from "./blocks/setUITable.js";
+import { setUITree } from "./blocks/setUITree.js";
+import { moveUI } from "./blocks/moveUI.js";
+import { setUIEnabled } from "./blocks/setUIEnabled.js";
 import { showUI } from "./blocks/showUI.js";
 import { hideUI } from "./blocks/hideUI.js";
 import { showPanel } from "./blocks/showPanel.js";
@@ -17,6 +24,7 @@ import { hidePanel } from "./blocks/hidePanel.js";
 import { drawShape } from "./blocks/drawShape.js";
 import { clearOverlay } from "./blocks/clearOverlay.js";
 import { showToast } from "./blocks/showToast.js";
+import { showTooltip } from "./blocks/showTooltip.js";
 
 export { setup } from "./setup.js";
 
@@ -31,6 +39,13 @@ export const blocks = {
   removeUI,
   clearUI,
   setUIOptions,
+  setUIText,
+  appendUI,
+  clearTerminal,
+  setUITable,
+  setUITree,
+  moveUI,
+  setUIEnabled,
   showUI,
   hideUI,
   showPanel,
@@ -40,4 +55,5 @@ export const blocks = {
   drawShape,
   clearOverlay,
   showToast,
+  showTooltip,
 };

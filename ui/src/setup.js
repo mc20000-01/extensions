@@ -25,6 +25,14 @@ export function setup() {
   }
   const ctx = canvas.getContext("2d");
 
+  const styleId = "__ui_extension_styles__";
+  if (!doc.getElementById(styleId)) {
+    const style = doc.createElement("style");
+    style.id = styleId;
+    style.textContent = "@keyframes __ui_spin{to{transform:rotate(360deg)}}";
+    (doc.head || doc.documentElement).appendChild(style);
+  }
+
   const elements = new Map();
   const clicked = new Set();
   const values = new Map();
@@ -82,7 +90,7 @@ export function setup() {
 
   const applyValue = (item, value) => {
     const key = item.id;
-    if (item.type === "checkbox") {
+    if (item.type === "checkbox" || item.type === "toggle") {
       const checked = value === true || value === "true" || Number(value) === 1;
       values.set(key, checked);
       const input = item.el.querySelector("input");
@@ -125,13 +133,6 @@ export function setup() {
       values.set(key, value);
       return;
     }
-    if (item.type === "toggle") {
-      const checked = value === true || value === "true" || Number(value) === 1;
-      values.set(key, checked);
-      const input = item.el.querySelector("input");
-      if (input) input.checked = checked;
-      return;
-    }
     if (item.type === "radio") {
       const wanted = String(value ?? "");
       values.set(key, wanted);
@@ -141,7 +142,10 @@ export function setup() {
       return;
     }
     if (item.type === "listbox") {
-      const wanted = String(value ?? "").split("|").map((part) => part.trim()).filter(Boolean);
+      const wanted = String(value ?? "")
+        .split("|")
+        .map((part) => part.trim())
+        .filter(Boolean);
       values.set(key, wanted.join("|"));
       const select = item.el.querySelector("select");
       if (select) {
@@ -155,6 +159,36 @@ export function setup() {
       values.set(key, value);
       const image = item.el.querySelector("img");
       if (image) image.src = String(value ?? "");
+      return;
+    }
+    if (item.type === "tabs" || item.type === "menu" || item.type === "toolbar") {
+      const wanted = String(value ?? "");
+      values.set(key, wanted);
+      selectChoice(item, wanted);
+      return;
+    }
+    if (
+      item.type === "table" ||
+      item.type === "tree" ||
+      item.type === "terminal" ||
+      item.type === "file"
+    ) {
+      values.set(key, value);
+      return;
+    }
+    if (item.type === "divider" || item.type === "spacer" || item.type === "spinner") {
+      values.set(key, value);
+      return;
+    }
+    if (
+      item.type === "label" ||
+      item.type === "badge" ||
+      item.type === "card" ||
+      item.type === "modal" ||
+      item.type === "panel"
+    ) {
+      values.set(key, value);
+      setElementText(key, value);
       return;
     }
     values.set(key, value);
@@ -192,6 +226,11 @@ export function setup() {
     el.style.font = "13px/1.4 sans-serif";
     el.style.pointerEvents = "auto";
     let fill = null;
+    let terminalLog = null;
+    let terminalInput = null;
+    let table = null;
+    let tree = null;
+    let body = null;
 
     const makeInput = (inputType) => {
       const input = doc.createElement("input");
@@ -329,6 +368,164 @@ export function setup() {
       fill.style.background = tint;
       el.appendChild(fill);
       values.set(key, Number(values.get(key)) || 0);
+    } else if (t === "spinner") {
+      el.style.display = "flex";
+      el.style.alignItems = "center";
+      el.style.justifyContent = "center";
+      el.style.pointerEvents = "none";
+      const spinner = doc.createElement("div");
+      spinner.style.width = "24px";
+      spinner.style.height = "24px";
+      spinner.style.border = `2px solid ${tint}`;
+      spinner.style.borderTopColor = "transparent";
+      spinner.style.borderRadius = "50%";
+      spinner.style.animation = "__ui_spin 1s linear infinite";
+      el.appendChild(spinner);
+    } else if (t === "badge") {
+      el.textContent = label;
+      el.style.display = "flex";
+      el.style.alignItems = "center";
+      el.style.justifyContent = "center";
+      el.style.background = tint;
+      el.style.color = "#11111a";
+      el.style.borderRadius = "999px";
+      el.style.padding = "0 8px";
+      el.style.fontWeight = "600";
+    } else if (t === "card") {
+      el.textContent = label;
+      el.style.background = "rgba(17, 17, 26, 0.88)";
+      el.style.border = "1px solid rgba(255, 255, 255, 0.18)";
+      el.style.borderTop = `3px solid ${tint}`;
+      el.style.borderRadius = "8px";
+      el.style.padding = "8px";
+      el.style.whiteSpace = "pre-wrap";
+    } else if (t === "divider") {
+      el.style.borderTop = `2px solid ${tint}`;
+    } else if (t === "spacer") {
+      el.style.pointerEvents = "none";
+    } else if (t === "tabs" || t === "menu" || t === "toolbar") {
+      el.style.display = "flex";
+      el.style.gap = "4px";
+      el.style.background = "rgba(17, 17, 26, 0.88)";
+      el.style.border = "1px solid rgba(255, 255, 255, 0.18)";
+      el.style.borderRadius = "8px";
+      el.style.padding = "4px";
+      if (t === "menu") el.style.flexDirection = "column";
+      if (t === "toolbar") el.style.alignItems = "center";
+    } else if (t === "terminal") {
+      el.style.display = "flex";
+      el.style.flexDirection = "column";
+      el.style.background = "rgba(0, 0, 0, 0.78)";
+      el.style.border = "1px solid rgba(255, 255, 255, 0.2)";
+      el.style.borderRadius = "8px";
+      el.style.overflow = "hidden";
+      terminalLog = doc.createElement("div");
+      terminalLog.textContent = label;
+      terminalLog.style.flex = "1";
+      terminalLog.style.overflow = "auto";
+      terminalLog.style.padding = "6px 8px";
+      terminalLog.style.font = "12px/1.4 ui-monospace, monospace";
+      terminalLog.style.whiteSpace = "pre-wrap";
+      const form = doc.createElement("form");
+      form.style.display = "flex";
+      form.style.alignItems = "center";
+      form.style.gap = "6px";
+      form.style.padding = "6px";
+      form.style.borderTop = "1px solid rgba(255, 255, 255, 0.18)";
+      const prompt = doc.createElement("span");
+      prompt.textContent = ">";
+      prompt.style.color = tint;
+      prompt.style.font = "12px ui-monospace, monospace";
+      terminalInput = doc.createElement("input");
+      terminalInput.style.flex = "1";
+      terminalInput.style.minWidth = "0";
+      terminalInput.style.border = "0";
+      terminalInput.style.background = "transparent";
+      terminalInput.style.color = "#ffffff";
+      terminalInput.style.font = "12px ui-monospace, monospace";
+      terminalInput.style.outline = "none";
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const command = terminalInput.value;
+        if (!command) return;
+        terminalAppend(item, `> ${command}`);
+        terminalInput.value = "";
+        fire(key, command);
+      });
+      form.appendChild(prompt);
+      form.appendChild(terminalInput);
+      el.appendChild(terminalLog);
+      el.appendChild(form);
+      values.set(key, "");
+    } else if (t === "table") {
+      el.style.overflow = "auto";
+      el.style.background = "rgba(17, 17, 26, 0.88)";
+      el.style.border = "1px solid rgba(255, 255, 255, 0.18)";
+      el.style.borderRadius = "8px";
+      table = doc.createElement("table");
+      table.style.width = "100%";
+      table.style.borderCollapse = "collapse";
+      table.style.font = "12px/1.4 sans-serif";
+      el.appendChild(table);
+    } else if (t === "tree") {
+      el.style.overflow = "auto";
+      el.style.background = "rgba(17, 17, 26, 0.88)";
+      el.style.border = "1px solid rgba(255, 255, 255, 0.18)";
+      el.style.borderRadius = "8px";
+      el.style.padding = "4px";
+    } else if (t === "modal") {
+      el.style.display = "flex";
+      el.style.flexDirection = "column";
+      el.style.background = "rgba(17, 17, 26, 0.98)";
+      el.style.border = "1px solid rgba(255, 255, 255, 0.3)";
+      el.style.borderRadius = "10px";
+      el.style.boxShadow = "0 12px 40px rgba(0, 0, 0, 0.5)";
+      el.style.overflow = "hidden";
+      const header = doc.createElement("div");
+      header.style.display = "flex";
+      header.style.alignItems = "center";
+      header.style.justifyContent = "space-between";
+      header.style.gap = "8px";
+      header.style.padding = "8px 10px";
+      header.style.borderBottom = "1px solid rgba(255, 255, 255, 0.18)";
+      const title = doc.createElement("strong");
+      title.textContent = label || key;
+      const close = doc.createElement("button");
+      close.type = "button";
+      close.textContent = "x";
+      close.style.border = "0";
+      close.style.background = "transparent";
+      close.style.color = "#ffffff";
+      close.style.cursor = "pointer";
+      close.style.font = "14px sans-serif";
+      close.addEventListener("click", () => {
+        fire(key, "closed");
+        setVisible(key, false);
+      });
+      header.appendChild(title);
+      header.appendChild(close);
+      body = doc.createElement("div");
+      body.textContent = String(values.get(key) ?? "");
+      body.style.flex = "1";
+      body.style.overflow = "auto";
+      body.style.padding = "10px";
+      body.style.whiteSpace = "pre-wrap";
+      el.appendChild(header);
+      el.appendChild(body);
+    } else if (t === "file") {
+      const input = doc.createElement("input");
+      input.type = "file";
+      input.style.width = "100%";
+      input.style.height = "100%";
+      input.style.color = "#ffffff";
+      input.addEventListener("change", () => {
+        const files = Array.from(input.files || [])
+          .map((file) => file.name)
+          .join("|");
+        fire(key, files);
+      });
+      el.appendChild(input);
+      values.set(key, "");
     } else {
       el.textContent = label;
       el.style.background = "rgba(17, 17, 26, 0.88)";
@@ -339,12 +536,47 @@ export function setup() {
       el.addEventListener("click", () => fire(key, true));
     }
 
-    const item = { el, id: key, type: t, x: Number(x) || 0, y: Number(y) || 0, w, h, fill };
+    const item = {
+      el,
+      id: key,
+      type: t,
+      x: Number(x) || 0,
+      y: Number(y) || 0,
+      w,
+      h,
+      fill,
+      log: terminalLog,
+      input: terminalInput,
+      table,
+      tree,
+      body,
+      tint,
+      choices: [],
+    };
     elements.set(key, item);
     place(el, item.x, item.y, w, h);
     overlay.appendChild(el);
     if (t === "progress") applyValue(item, values.get(key) ?? 0);
-    if (t === "dropdown" || t === "listbox" || t === "radio") setOptions(item, label);
+    if (
+      t === "dropdown" ||
+      t === "listbox" ||
+      t === "radio" ||
+      t === "tabs" ||
+      t === "menu" ||
+      t === "toolbar" ||
+      t === "table" ||
+      t === "tree"
+    ) {
+      setOptions(item, label);
+    }
+    if (t === "terminal") terminalLog.scrollTop = terminalLog.scrollHeight;
+    if (!values.has(key)) {
+      if (t === "slider") values.set(key, Number(label) || 0);
+      else if (t === "checkbox" || t === "toggle") values.set(key, false);
+      else if (t === "dropdown") values.set(key, item.options?.[0] ?? "");
+      else if (t === "listbox") values.set(key, "");
+      else values.set(key, label);
+    }
     return item;
   };
 
@@ -366,9 +598,119 @@ export function setup() {
     clicked.clear();
   };
 
+  const selectChoice = (item, value) => {
+    const wanted = String(value ?? "");
+    for (const choice of item.choices || []) {
+      const active = choice.value === wanted;
+      choice.button.style.background = active ? "rgba(255, 255, 255, 0.16)" : "transparent";
+      choice.button.style.color = active ? "#ffffff" : "rgba(255, 255, 255, 0.7)";
+    }
+  };
+
+  const setTable = (item, text) => {
+    const table = item.table;
+    if (!table) return;
+    const rows = String(text ?? "")
+      .split(";")
+      .map((row) => row.trim())
+      .filter(Boolean)
+      .map((row) => row.split("|").map((cell) => cell.trim()));
+    table.innerHTML = "";
+    if (!rows.length) return;
+    const thead = doc.createElement("thead");
+    const headRow = doc.createElement("tr");
+    for (const cell of rows[0]) {
+      const th = doc.createElement("th");
+      th.textContent = cell;
+      th.style.padding = "5px 6px";
+      th.style.textAlign = "left";
+      th.style.borderBottom = "1px solid rgba(255, 255, 255, 0.2)";
+      th.style.background = "rgba(255, 255, 255, 0.06)";
+      headRow.appendChild(th);
+    }
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    const tbody = doc.createElement("tbody");
+    for (const row of rows.slice(1)) {
+      const tr = doc.createElement("tr");
+      tr.style.cursor = "pointer";
+      for (const cell of row) {
+        const td = doc.createElement("td");
+        td.textContent = cell;
+        td.style.padding = "4px 6px";
+        td.style.borderBottom = "1px solid rgba(255, 255, 255, 0.1)";
+        tr.appendChild(td);
+      }
+      tr.addEventListener("click", () => fire(item.id, row.join("|")));
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+  };
+
+  const setTree = (item, text) => {
+    item.el.innerHTML = "";
+    const nodes = String(text ?? "")
+      .split("|")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    for (const node of nodes) {
+      const depth = (node.match(/^-+/) || [""])[0].length;
+      const label = node.replace(/^-+/, "");
+      const row = doc.createElement("div");
+      row.textContent = label;
+      row.style.padding = `4px 6px 4px ${6 + depth * 14}px`;
+      row.style.cursor = "pointer";
+      row.style.borderRadius = "5px";
+      row.addEventListener("click", () => fire(item.id, label));
+      row.addEventListener("mouseenter", () => {
+        row.style.background = "rgba(255, 255, 255, 0.08)";
+      });
+      row.addEventListener("mouseleave", () => {
+        row.style.background = "transparent";
+      });
+      item.el.appendChild(row);
+    }
+  };
+
   const setOptions = (item, text) => {
-    const options = String(text ?? "").split("|").map((part) => part.trim()).filter(Boolean);
+    if (item.type === "table") {
+      setTable(item, text);
+      return;
+    }
+    if (item.type === "tree") {
+      setTree(item, text);
+      return;
+    }
+    const options = String(text ?? "")
+      .split("|")
+      .map((part) => part.trim())
+      .filter(Boolean);
     item.options = options;
+    if (item.type === "tabs" || item.type === "menu" || item.type === "toolbar") {
+      item.el.innerHTML = "";
+      item.choices = [];
+      for (const optionText of options) {
+        const button = doc.createElement("button");
+        button.type = "button";
+        button.textContent = optionText;
+        button.style.border = "0";
+        button.style.borderRadius = "6px";
+        button.style.background = "transparent";
+        button.style.color = "rgba(255, 255, 255, 0.7)";
+        button.style.padding = "5px 8px";
+        button.style.cursor = "pointer";
+        button.style.font = "inherit";
+        button.style.textAlign = item.type === "menu" ? "left" : "center";
+        button.addEventListener("click", () => {
+          fire(item.id, optionText);
+          applyValue(item, optionText);
+        });
+        item.el.appendChild(button);
+        item.choices.push({ button, value: optionText });
+      }
+      applyValue(item, values.get(item.id) ?? options[0] ?? "");
+      return;
+    }
     if (item.type === "radio") {
       for (const child of Array.from(item.el.children)) child.remove();
       for (const optionText of options) {
@@ -401,6 +743,225 @@ export function setup() {
     }
     if (item.type === "listbox") applyValue(item, values.get(item.id) ?? "");
     else control.value = String(values.get(item.id) ?? options[0] ?? "");
+  };
+
+  const terminalAppend = (item, text) => {
+    if (!item.log) return;
+    const line = String(text ?? "");
+    item.log.textContent = item.log.textContent ? `${item.log.textContent}\n${line}` : line;
+    item.log.scrollTop = item.log.scrollHeight;
+  };
+
+  const clearTerminalOutput = (id) => {
+    const item = elements.get(String(id));
+    if (!item || !item.log) return;
+    item.log.textContent = "";
+    values.set(item.id, "");
+  };
+
+  const setElementText = (id, text) => {
+    const item = elements.get(String(id));
+    if (!item) return;
+    const value = String(text ?? "");
+    values.set(item.id, value);
+    if (item.type === "terminal") {
+      if (item.log) {
+        item.log.textContent = value;
+        item.log.scrollTop = item.log.scrollHeight;
+      }
+      return;
+    }
+    if (
+      item.type === "table" ||
+      item.type === "tree" ||
+      item.type === "dropdown" ||
+      item.type === "listbox" ||
+      item.type === "radio" ||
+      item.type === "tabs" ||
+      item.type === "menu" ||
+      item.type === "toolbar"
+    ) {
+      setOptions(item, value);
+      return;
+    }
+    if (
+      item.type === "button" ||
+      item.type === "input" ||
+      item.type === "textbox" ||
+      item.type === "textarea" ||
+      item.type === "password" ||
+      item.type === "number" ||
+      item.type === "email" ||
+      item.type === "color" ||
+      item.type === "date" ||
+      item.type === "time" ||
+      item.type === "slider" ||
+      item.type === "checkbox" ||
+      item.type === "toggle" ||
+      item.type === "progress" ||
+      item.type === "image"
+    ) {
+      applyValue(item, value);
+      return;
+    }
+    if (
+      item.type === "file" ||
+      item.type === "divider" ||
+      item.type === "spacer" ||
+      item.type === "spinner"
+    ) {
+      return;
+    }
+    if (item.body) {
+      item.body.textContent = value;
+      return;
+    }
+    item.el.textContent = value;
+  };
+
+  const appendElement = (id, text) => {
+    const item = elements.get(String(id));
+    if (!item) return;
+    const value = String(text ?? "");
+    if (item.type === "terminal") {
+      terminalAppend(item, value);
+      values.set(item.id, value);
+      return;
+    }
+    if (
+      item.type === "textarea" ||
+      item.type === "input" ||
+      item.type === "textbox" ||
+      item.type === "password" ||
+      item.type === "number" ||
+      item.type === "email" ||
+      item.type === "color" ||
+      item.type === "date" ||
+      item.type === "time"
+    ) {
+      const control = item.el.querySelector("input, textarea, select");
+      if (control) {
+        control.value = `${control.value}${value}`;
+        values.set(item.id, control.value);
+      }
+      return;
+    }
+    if (item.type === "table") {
+      if (item.table) {
+        const row = doc.createElement("tr");
+        for (const cell of value.split("|").map((part) => part.trim())) {
+          const td = doc.createElement("td");
+          td.textContent = cell;
+          td.style.padding = "4px 6px";
+          td.style.borderBottom = "1px solid rgba(255, 255, 255, 0.1)";
+          row.appendChild(td);
+        }
+        const tbody = item.table.querySelector("tbody") || item.table.appendChild(doc.createElement("tbody"));
+        tbody.appendChild(row);
+      }
+      values.set(item.id, value);
+      return;
+    }
+    if (item.type === "tree") {
+      const row = doc.createElement("div");
+      row.textContent = value;
+      row.style.padding = "4px 6px";
+      row.style.cursor = "pointer";
+      row.addEventListener("click", () => fire(item.id, value));
+      item.el.appendChild(row);
+      values.set(item.id, value);
+      return;
+    }
+    if (item.type === "listbox") {
+      const select = item.el.querySelector("select");
+      if (select) {
+        const option = doc.createElement("option");
+        option.value = value;
+        option.textContent = value;
+        select.appendChild(option);
+      }
+      values.set(item.id, value);
+      return;
+    }
+    if (
+      item.type === "dropdown" ||
+      item.type === "radio" ||
+      item.type === "tabs" ||
+      item.type === "menu" ||
+      item.type === "toolbar"
+    ) {
+      setOptions(item, [...(item.options || []), value].join("|"));
+      return;
+    }
+    if (item.body) {
+      item.body.textContent = `${item.body.textContent || ""}${value}`;
+      values.set(item.id, item.body.textContent);
+      return;
+    }
+    if (item.type === "button") {
+      const button = item.el.querySelector("button");
+      if (button) {
+        button.textContent = `${button.textContent || ""}${value}`;
+        values.set(item.id, button.textContent);
+      }
+      return;
+    }
+    if (
+      item.type === "file" ||
+      item.type === "divider" ||
+      item.type === "spacer" ||
+      item.type === "spinner" ||
+      item.type === "slider" ||
+      item.type === "checkbox" ||
+      item.type === "toggle" ||
+      item.type === "progress" ||
+      item.type === "image"
+    ) {
+      return;
+    }
+    item.el.textContent = `${item.el.textContent || ""}${value}`;
+    values.set(item.id, item.el.textContent);
+  };
+
+  const moveElement = (id, x, y, w, h) => {
+    const item = elements.get(String(id));
+    if (!item) return;
+    item.x = Number(x) || 0;
+    item.y = Number(y) || 0;
+    item.w = Math.max(1, Number(w) || item.w);
+    item.h = Math.max(1, Number(h) || item.h);
+    place(item.el, item.x, item.y, item.w, item.h);
+    if (item.type === "progress") applyValue(item, values.get(item.id) ?? 0);
+  };
+
+  const setEnabled = (id, enabled) => {
+    const item = elements.get(String(id));
+    if (!item) return;
+    const on = enabled === true || enabled === "true" || Number(enabled) === 1;
+    item.enabled = on;
+    item.el.style.opacity = on ? "" : "0.45";
+    item.el.style.pointerEvents = on ? "auto" : "none";
+    for (const control of Array.from(item.el.querySelectorAll("input, button, select, textarea"))) {
+      control.disabled = !on;
+    }
+  };
+
+  const pushTooltip = (text, x, y, seconds) => {
+    const el = doc.createElement("div");
+    const r = stageRect();
+    el.textContent = String(text ?? "");
+    el.style.position = "absolute";
+    el.style.left = `${r.left + (Number(x) || 0)}px`;
+    el.style.top = `${r.top + (Number(y) || 0)}px`;
+    el.style.background = "rgba(17, 17, 26, 0.95)";
+    el.style.color = "#ffffff";
+    el.style.border = "1px solid rgba(255, 255, 255, 0.2)";
+    el.style.padding = "6px 10px";
+    el.style.borderRadius = "6px";
+    el.style.font = "12px/1.4 sans-serif";
+    el.style.pointerEvents = "none";
+    overlay.appendChild(el);
+    setTimeout(() => el.remove(), Math.max(0, Number(seconds) || 2) * 1000);
   };
 
   const setVisible = (id, visible) => {
