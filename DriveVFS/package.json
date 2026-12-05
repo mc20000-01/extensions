@@ -1,9 +1,9 @@
 {
-  "name": "ui",
-  "version": "0.2.0",
+  "name": "drivevfs",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Stage-bound UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp",
+  "description": "An encrypted virtual filesystem with drives, mounts, folders, files, links and vfs",
   "scripts": {
     "validate": "extend validate",
     "build": "extend build",

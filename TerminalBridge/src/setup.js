@@ -10,7 +10,7 @@ export const setup = [
   `const SERVER_SOURCE = ${JSON.stringify(serverSource)};`,
   `const REQUIREMENTS_SOURCE = ${JSON.stringify(requirementsSource)};`,
   function setup() {
-    const extensionId = "terminal";
+    const extensionId = "terminalbridge";
     const { Cast } = Scratch;
     const DEFAULT_BRIDGE_URL = "http://127.0.0.1:3050/run";
     const DEFAULT_TIMEOUT_MS = 30000;

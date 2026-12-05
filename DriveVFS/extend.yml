@@ -1,4 +1,4 @@
-name: "Drives"
+name: "Drive VFS"
 version: "0.1.0"
 description: "An encrypted virtual filesystem with drives, mounts, folders, files, links and vfs"
 author: "sandisk/mc20000 jamie@sdisk.us"
@@ -8,9 +8,9 @@ entryPoint: "src/index.js"
 outputPath: "dist/extension.js"
 
 extension:
-  id: "drives"
-  name: "Drives"
-  className: "DrivesExtension"
+  id: "drivevfs"
+  name: "Drive VFS"
+  className: "DriveVFSExtension"
   color1: "#EF4444"
   color2: "#DC2626"
   color3: "#B91C1C"
@@ -142,13 +142,13 @@ blocks:
         type: string
         menu: storageModes
         defaultValue: "memory"
-  - opcode: exportDrives
+  - opcode: exportDriveVFS
     blockType: reporter
-    text: "export drives"
+    text: "export drive vfs"
     disableMonitor: true
-  - opcode: importDrives
+  - opcode: importDriveVFS
     blockType: command
-    text: "import drives [DATA]"
+    text: "import drive vfs [DATA]"
     arguments:
       DATA:
         type: string

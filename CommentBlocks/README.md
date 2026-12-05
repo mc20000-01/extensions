@@ -1,8 +1,8 @@
-# Comments
+# Comment Blocks
 
-[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/comments)](https://marketplace.sdisk.us/@sandisk/comments)
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/commentblocks)](https://marketplace.sdisk.us/@sandisk/commentblocks)
 
-Comments for Scratch mods. The blocks do nothing except hold a note, so
+Comment Blocks for Scratch mods. The blocks do nothing except hold a note, so
 blocks that were deleted from a project can be left in place.
 
 - `comment: [COMMENT]` is a command, it only holds text.

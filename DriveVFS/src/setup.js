@@ -1,17 +1,17 @@
 export function setup() {
   if (!Scratch.extensions.unsandboxed) {
-    throw new Error("Drives must run unsandboxed");
+    throw new Error("Drive VFS must run unsandboxed");
   }
 
   const subtle = globalThis.crypto && globalThis.crypto.subtle;
   if (!subtle) {
-    throw new Error("Drives requires Web Crypto");
+    throw new Error("Drive VFS requires Web Crypto");
   }
 
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
   const prefixes = new Set(["!", "@", "~", "$", "&"]);
-  const lockMarker = "drives-lock-check-v1";
+  const lockMarker = "drivevfs-lock-check-v1";
   const nodes = new Map();
   const auth = new Map();
   let keyCache = new WeakMap();
@@ -538,7 +538,7 @@ export function setup() {
 
   const exportData = () =>
     JSON.stringify({
-      format: "drives",
+      format: "drivevfs",
       version: 1,
       storage: storageMode,
       nodes: Array.from(nodes.values()).map((node) => ({
@@ -564,8 +564,8 @@ export function setup() {
     } catch {
       throw new Error("invalid import data");
     }
-    if (!data || data.format !== "drives" || !Array.isArray(data.nodes)) {
-      throw new Error("invalid drives export");
+    if (!data || data.format !== "drivevfs" || !Array.isArray(data.nodes)) {
+      throw new Error("invalid Drive VFS export");
     }
 
     nodes.clear();

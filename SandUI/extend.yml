@@ -1,4 +1,4 @@
-name: "UI"
+name: "SandUI"
 version: "0.2.0"
 description: "Stage-bound UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp"
 author: "sandisk/mc20000 jamie@sdisk.us"
@@ -8,9 +8,9 @@ entryPoint: "src/index.js"
 outputPath: "dist/extension.js"
 
 extension:
-  id: "ui"
-  name: "UI"
-  className: "UIExtension"
+  id: "sandui"
+  name: "SandUI"
+  className: "SandUIExtension"
   color1: "#7C3AED"
   color2: "#6D28D9"
   color3: "#5B21B6"

@@ -10,7 +10,7 @@ outputPath: "../dist/moremaths.js"
 extension:
   id: "moremaths"
   name: "More Maths"
-  className: "MoreMaths"
+  className: "MoreMathsExtension"
   color1: "#0aa2c0"
   color2: "#0886a0"
   color3: "#076a7e"

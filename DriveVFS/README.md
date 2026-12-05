@@ -1,6 +1,6 @@
-# Drives
+# Drive VFS
 
-[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/drives)](https://marketplace.sdisk.us/@sandisk/drives)
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/drivevfs)](https://marketplace.sdisk.us/@sandisk/drivevfs)
 
 An encrypted virtual filesystem for TurboWarp, PenguinMod and MistWarp.
 
@@ -77,8 +77,8 @@ removes one auth id.
 
 ## Storage
 
-`export drives` returns JSON containing the filesystem, encrypted file payloads
-and lock parameters. `import drives [DATA]` replaces the current filesystem with
+`export drive vfs` returns JSON containing the filesystem, encrypted file payloads
+and lock parameters. `import drive vfs [DATA]` replaces the current filesystem with
 an exported JSON document and clears active authentication sessions. Imported
 locked files stay encrypted until authenticated again.
 

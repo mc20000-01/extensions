@@ -1,16 +1,16 @@
-name: "Comments"
+name: "Comment Blocks"
 version: "0.3.1"
 description: "A commenting extension for Scratch mods"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
 
 entryPoint: "src/index.js"
-outputPath: "../dist/comments.js"
+outputPath: "../dist/commentblocks.js"
 
 extension:
-  id: "comments"
-  name: "Comments"
-  className: "Comments"
+  id: "commentblocks"
+  name: "Comment Blocks"
+  className: "CommentBlocksExtension"
   color1: "#a2b0ba"
   menus:
     boolean:

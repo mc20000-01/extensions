@@ -6,8 +6,8 @@ import { lock } from "./blocks/lock.js";
 import { authenticate } from "./blocks/authenticate.js";
 import { deauth } from "./blocks/deauth.js";
 import { setStorageMode } from "./blocks/setStorageMode.js";
-import { exportDrives } from "./blocks/exportDrives.js";
-import { importDrives } from "./blocks/importDrives.js";
+import { exportDriveVFS } from "./blocks/exportDriveVFS.js";
+import { importDriveVFS } from "./blocks/importDriveVFS.js";
 
 export { setup } from "./setup.js";
 
@@ -20,6 +20,6 @@ export const blocks = {
   authenticate,
   deauth,
   setStorageMode,
-  exportDrives,
-  importDrives,
+  exportDriveVFS,
+  importDriveVFS,
 };

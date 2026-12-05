@@ -1,4 +1,4 @@
-name: "Terminal"
+name: "Terminal Bridge"
 version: "0.2.0"
 description: "Run shell commands from TurboWarp through a local Python bridge"
 author: "sandisk/mc20000 jamie@sdisk.us"
@@ -13,9 +13,9 @@ pack:
     - "requirements.txt"
 
 extension:
-  id: "terminal"
-  name: "Terminal"
-  className: "TerminalExtension"
+  id: "terminalbridge"
+  name: "Terminal Bridge"
+  className: "TerminalBridgeExtension"
   color1: "#4a90e2"
   color2: "#3a78c2"
   isUnsandboxed: true

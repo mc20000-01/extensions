@@ -1,6 +1,6 @@
-# Terminal
+# Terminal Bridge
 
-[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/terminal)](https://marketplace.sdisk.us/@sandisk/terminal)
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/terminalbridge)](https://marketplace.sdisk.us/@sandisk/terminalbridge)
 
 Run shell commands from TurboWarp through a small local Python bridge. Shell
 sessions persist, so `cd` and other state carry between commands. Output can be

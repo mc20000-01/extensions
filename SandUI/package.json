@@ -1,9 +1,9 @@
 {
-  "name": "drives",
-  "version": "0.1.0",
+  "name": "sandui",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "An encrypted virtual filesystem with drives, mounts, folders, files, links and vfs",
+  "description": "Stage-bound UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp",
   "scripts": {
     "validate": "extend validate",
     "build": "extend build",

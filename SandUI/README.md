@@ -1,6 +1,6 @@
-# UI
+# SandUI
 
-[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/ui)](https://marketplace.sdisk.us/@sandisk/ui)
+[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/sandui)](https://marketplace.sdisk.us/@sandisk/sandui)
 
 A stage-bound UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp.
 It detects the current mod, exposes stage dimensions, and places every element
