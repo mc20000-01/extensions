@@ -1,0 +1,378 @@
+name: "Fetch"
+version: "0.1.0"
+description: "Fetch URLs with methods, headers, bodies, response inspection and utilities"
+author: "sandisk/mc20000 jamie@sdisk.us"
+license: "Apache-2.0"
+
+entryPoint: "src/index.js"
+outputPath: "dist/extension.js"
+
+extension:
+  id: "fetch"
+  name: "Fetch"
+  className: "FetchExtension"
+  color1: "#0EA5E9"
+  color2: "#0284C7"
+  color3: "#0369A1"
+  isUnsandboxed: true
+  menus:
+    methods:
+      acceptReporters: true
+      items:
+        - "GET"
+        - "POST"
+        - "PUT"
+        - "PATCH"
+        - "DELETE"
+        - "HEAD"
+        - "OPTIONS"
+    formats:
+      acceptReporters: true
+      items:
+        - "text"
+        - "json"
+        - "blob"
+        - "arrayBuffer"
+        - "dataURI"
+        - "base64"
+        - "none"
+    modes:
+      acceptReporters: false
+      items:
+        - "cors"
+        - "no-cors"
+        - "same-origin"
+    credentials:
+      acceptReporters: false
+      items:
+        - "omit"
+        - "same-origin"
+        - "include"
+    caches:
+      acceptReporters: false
+      items:
+        - "default"
+        - "no-store"
+        - "reload"
+        - "no-cache"
+        - "force-cache"
+        - "only-if-cached"
+    redirects:
+      acceptReporters: false
+      items:
+        - "follow"
+        - "error"
+        - "manual"
+    policies:
+      acceptReporters: false
+      items:
+        - "no-referrer"
+        - "no-referrer-when-downgrade"
+        - "origin"
+        - "origin-when-cross-origin"
+        - "same-origin"
+        - "strict-origin"
+        - "strict-origin-when-cross-origin"
+        - "unsafe-url"
+
+blocks:
+  - blockType: label
+    text: "Requests"
+  - opcode: request
+    blockType: command
+    text: "request [METHOD] [URL] body [BODY] with headers [HEADERS]"
+    arguments:
+      METHOD:
+        type: string
+        menu: methods
+        defaultValue: "GET"
+      URL:
+        type: string
+        defaultValue: ""
+      BODY:
+        type: string
+        defaultValue: ""
+      HEADERS:
+        type: string
+        defaultValue: ""
+  - opcode: fetch
+    blockType: reporter
+    func: fetchRequest
+    text: "fetch [METHOD] [URL] body [BODY] with headers [HEADERS] as [FORMAT]"
+    arguments:
+      METHOD:
+        type: string
+        menu: methods
+        defaultValue: "GET"
+      URL:
+        type: string
+        defaultValue: ""
+      BODY:
+        type: string
+        defaultValue: ""
+      HEADERS:
+        type: string
+        defaultValue: ""
+      FORMAT:
+        type: string
+        menu: formats
+        defaultValue: "text"
+  - opcode: fetchText
+    blockType: reporter
+    text: "fetch [URL] as [FORMAT]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: ""
+      FORMAT:
+        type: string
+        menu: formats
+        defaultValue: "text"
+  - opcode: downloadURL
+    blockType: command
+    text: "download [URL] as file [FILENAME]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: ""
+      FILENAME:
+        type: string
+        defaultValue: "download"
+  - "---"
+  - blockType: label
+    text: "Defaults and headers"
+  - opcode: setHeader
+    blockType: command
+    text: "set request header [NAME] to [VALUE]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "Content-Type"
+      VALUE:
+        type: string
+        defaultValue: "application/json"
+  - opcode: removeHeader
+    blockType: command
+    text: "remove request header [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "Content-Type"
+  - opcode: clearHeaders
+    blockType: command
+    text: "clear request headers"
+  - opcode: headersFrom
+    blockType: reporter
+    text: "headers from [PAIRS]"
+    arguments:
+      PAIRS:
+        type: string
+        defaultValue: ""
+  - opcode: headerOf
+    blockType: reporter
+    text: "header [NAME] of [HEADERS]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "Content-Type"
+      HEADERS:
+        type: string
+        defaultValue: ""
+  - "---"
+  - opcode: setMode
+    blockType: command
+    text: "set request mode [MODE]"
+    arguments:
+      MODE:
+        type: string
+        menu: modes
+        defaultValue: "cors"
+  - opcode: setCredentials
+    blockType: command
+    text: "set request credentials [CREDENTIALS]"
+    arguments:
+      CREDENTIALS:
+        type: string
+        menu: credentials
+        defaultValue: "same-origin"
+  - opcode: setCache
+    blockType: command
+    text: "set request cache [CACHE]"
+    arguments:
+      CACHE:
+        type: string
+        menu: caches
+        defaultValue: "default"
+  - opcode: setRedirect
+    blockType: command
+    text: "set request redirect [REDIRECT]"
+    arguments:
+      REDIRECT:
+        type: string
+        menu: redirects
+        defaultValue: "follow"
+  - opcode: setReferrerPolicy
+    blockType: command
+    text: "set request referrer policy [POLICY]"
+    arguments:
+      POLICY:
+        type: string
+        menu: policies
+        defaultValue: "strict-origin-when-cross-origin"
+  - opcode: setRequestTimeout
+    blockType: command
+    text: "set request timeout [SECONDS] seconds"
+    arguments:
+      SECONDS:
+        type: number
+        defaultValue: 0
+  - opcode: setRequestRetries
+    blockType: command
+    text: "set request retries [COUNT]"
+    arguments:
+      COUNT:
+        type: number
+        defaultValue: 0
+  - "---"
+  - blockType: label
+    text: "Last response"
+  - opcode: lastStatus
+    blockType: reporter
+    text: "last response status"
+    disableMonitor: true
+  - opcode: lastStatusText
+    blockType: reporter
+    text: "last response status text"
+    disableMonitor: true
+  - opcode: lastOk
+    blockType: boolean
+    text: "last response ok?"
+    disableMonitor: true
+  - opcode: lastHeader
+    blockType: reporter
+    text: "last response header [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "content-type"
+    disableMonitor: true
+  - opcode: lastHeaders
+    blockType: reporter
+    text: "last response headers"
+    disableMonitor: true
+  - opcode: lastBody
+    blockType: reporter
+    text: "last response body"
+    disableMonitor: true
+  - opcode: lastBodyAs
+    blockType: reporter
+    text: "last response body as [FORMAT]"
+    arguments:
+      FORMAT:
+        type: string
+        menu: formats
+        defaultValue: "text"
+    disableMonitor: true
+  - opcode: lastJSONAt
+    blockType: reporter
+    text: "last response JSON at [PATH]"
+    arguments:
+      PATH:
+        type: string
+        defaultValue: ""
+    disableMonitor: true
+  - opcode: lastURL
+    blockType: reporter
+    text: "last response URL"
+    disableMonitor: true
+  - opcode: lastRedirected
+    blockType: boolean
+    text: "last response redirected?"
+    disableMonitor: true
+  - opcode: lastTime
+    blockType: reporter
+    text: "last response time in ms"
+    disableMonitor: true
+  - opcode: lastError
+    blockType: reporter
+    text: "last response error"
+    disableMonitor: true
+  - "---"
+  - blockType: label
+    text: "Control"
+  - opcode: abortRequests
+    blockType: command
+    text: "abort requests"
+  - opcode: requestsRunning
+    blockType: reporter
+    text: "requests running"
+    disableMonitor: true
+  - "---"
+  - blockType: label
+    text: "URL and data utilities"
+  - opcode: encodeUri
+    blockType: reporter
+    text: "encode URI [TEXT]"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: decodeUri
+    blockType: reporter
+    text: "decode URI [TEXT]"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: encodeUriComponent
+    blockType: reporter
+    text: "encode URI component [TEXT]"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: decodeUriComponent
+    blockType: reporter
+    text: "decode URI component [TEXT]"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: queryFromJSON
+    blockType: reporter
+    text: "query string from [JSON]"
+    arguments:
+      JSON:
+        type: string
+        defaultValue: ""
+  - opcode: queryToJSON
+    blockType: reporter
+    text: "JSON from query string [TEXT]"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: base64Encode
+    blockType: reporter
+    text: "base64 encode [TEXT]"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: base64Decode
+    blockType: reporter
+    text: "base64 decode [TEXT]"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: dataURI
+    blockType: reporter
+    text: "data URI of [TEXT] with mime [MIME]"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: ""
+      MIME:
+        type: string
+        defaultValue: "text/plain"

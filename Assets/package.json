@@ -1,0 +1,13 @@
+{
+  "name": "assets",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Load, keep, replace and export sprites, costumes, sounds and whole projects",
+  "scripts": {
+    "validate": "extend validate",
+    "build": "extend build",
+    "dev": "extend dev",
+    "release": "extend publish"
+  }
+}

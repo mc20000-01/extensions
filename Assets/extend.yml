@@ -1,0 +1,386 @@
+name: "Assets"
+version: "0.1.0"
+description: "Load, keep, replace and export sprites, costumes, sounds and whole projects"
+author: "sandisk/mc20000 jamie@sdisk.us"
+license: "Apache-2.0"
+
+entryPoint: "src/index.js"
+outputPath: "dist/extension.js"
+
+extension:
+  id: "assets"
+  name: "Assets"
+  className: "AssetsExtension"
+  color1: "#5779CA"
+  color2: "#4E6DB6"
+  color3: "#4661A2"
+  isUnsandboxed: true
+  menus:
+    targets:
+      acceptReporters: true
+      items: "getTargets"
+    attributes:
+      acceptReporters: false
+      items:
+        - "index"
+        - "dataURI"
+        - "format"
+        - "header"
+        - "asset ID"
+        - "md5"
+    spriteExports:
+      acceptReporters: false
+      items:
+        - "name"
+        - "dataURI"
+        - "JSON"
+    projectExports:
+      acceptReporters: false
+      items:
+        - "JSON"
+        - "dataURI"
+        - "base64"
+    keepModes:
+      acceptReporters: false
+      items:
+        - "nothing"
+        - "this sprite"
+        - "kept sprites"
+        - "this sprite and kept sprites"
+    projectInfo:
+      acceptReporters: false
+      items:
+        - "sprites"
+        - "costumes"
+        - "sounds"
+        - "targets"
+        - "extensions"
+
+blocks:
+  - blockType: label
+    text: "Add sprites, costumes and sounds"
+  - opcode: addSprite
+    blockType: command
+    text: "add sprite from URL [URL]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: ""
+  - opcode: addCostume
+    blockType: command
+    text: "add costume from URL [URL] named [NAME]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: ""
+      NAME:
+        type: string
+        defaultValue: "costume1"
+  - opcode: addSound
+    blockType: command
+    text: "add sound from URL [URL] named [NAME]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: ""
+      NAME:
+        type: string
+        defaultValue: "sound1"
+  - opcode: loadAndReplaceSprite
+    blockType: command
+    text: "load and replace this sprite from URL [URL]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: ""
+  - opcode: replaceSprite
+    blockType: command
+    text: "replace sprite [TARGET] from URL [URL]"
+    arguments:
+      TARGET:
+        type: string
+        menu: targets
+        defaultValue: "_myself_"
+      URL:
+        type: string
+        defaultValue: ""
+  - "---"
+  - blockType: label
+    text: "Keep sprites"
+  - opcode: keepSprite
+    blockType: command
+    text: "keep sprite [TARGET]"
+    arguments:
+      TARGET:
+        type: string
+        menu: targets
+        defaultValue: "_myself_"
+  - opcode: keepThisSprite
+    blockType: command
+    text: "keep this sprite"
+  - opcode: removeKeptSprite
+    blockType: command
+    text: "remove kept sprite [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: ""
+  - opcode: clearKeptSprites
+    blockType: command
+    text: "clear kept sprites"
+  - opcode: keptSprites
+    blockType: reporter
+    text: "kept sprites"
+    disableMonitor: true
+  - opcode: addKeptSprite
+    blockType: command
+    text: "add kept sprite [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: ""
+  - opcode: addAllKeptSprites
+    blockType: command
+    text: "add all kept sprites"
+  - opcode: saveKeptSprite
+    blockType: command
+    text: "save kept sprite [NAME] as file [FILENAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: ""
+      FILENAME:
+        type: string
+        defaultValue: "sprite.sprite3"
+  - "---"
+  - blockType: label
+    text: "Sprites"
+  - opcode: renameSprite
+    blockType: command
+    text: "rename sprite [TARGET] to [NAME]"
+    arguments:
+      TARGET:
+        type: string
+        menu: targets
+        defaultValue: "_myself_"
+      NAME:
+        type: string
+        defaultValue: "Sprite1"
+  - opcode: deleteSprite
+    blockType: command
+    text: "delete sprite [TARGET]"
+    arguments:
+      TARGET:
+        type: string
+        menu: targets
+        defaultValue: "_myself_"
+  - opcode: allSprites
+    blockType: reporter
+    text: "all sprites"
+    disableMonitor: true
+  - opcode: spriteValue
+    blockType: reporter
+    text: "sprite [TARGET] [EXPORT]"
+    arguments:
+      TARGET:
+        type: string
+        menu: targets
+        defaultValue: "_myself_"
+      EXPORT:
+        type: string
+        menu: spriteExports
+        defaultValue: "name"
+    disableMonitor: true
+  - opcode: saveSprite
+    blockType: command
+    text: "save sprite [TARGET] as file [FILENAME]"
+    arguments:
+      TARGET:
+        type: string
+        menu: targets
+        defaultValue: "_myself_"
+      FILENAME:
+        type: string
+        defaultValue: "sprite.sprite3"
+  - "---"
+  - blockType: label
+    text: "Costumes and sounds"
+  - opcode: renameCostume
+    blockType: command
+    text: "rename costume [COSTUME] to [NAME]"
+    arguments:
+      COSTUME:
+        type: costume
+        dataURI: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+      NAME:
+        type: string
+        defaultValue: "costume1"
+  - opcode: renameSound
+    blockType: command
+    text: "rename sound [SOUND] to [NAME]"
+    arguments:
+      SOUND:
+        type: sound
+        dataURI: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="
+      NAME:
+        type: string
+        defaultValue: "sound1"
+  - opcode: deleteCostume
+    blockType: command
+    text: "delete costume [COSTUME]"
+    arguments:
+      COSTUME:
+        type: costume
+        dataURI: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+  - opcode: deleteSound
+    blockType: command
+    text: "delete sound [SOUND]"
+    arguments:
+      SOUND:
+        type: sound
+        dataURI: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="
+  - opcode: allCostumes
+    blockType: reporter
+    text: "all costumes"
+    disableMonitor: true
+  - opcode: allSounds
+    blockType: reporter
+    text: "all sounds"
+    disableMonitor: true
+  - opcode: costumeData
+    blockType: reporter
+    text: "[ATTRIBUTE] of costume [COSTUME]"
+    arguments:
+      ATTRIBUTE:
+        type: string
+        menu: attributes
+        defaultValue: "index"
+      COSTUME:
+        type: costume
+        dataURI: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+    disableMonitor: true
+  - opcode: soundData
+    blockType: reporter
+    text: "[ATTRIBUTE] of sound [SOUND]"
+    arguments:
+      ATTRIBUTE:
+        type: string
+        menu: attributes
+        defaultValue: "index"
+      SOUND:
+        type: sound
+        dataURI: "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="
+    disableMonitor: true
+  - opcode: costumeAtIndex
+    blockType: reporter
+    text: "name of costume # [INDEX]"
+    arguments:
+      INDEX:
+        type: number
+        defaultValue: 1
+  - opcode: soundAtIndex
+    blockType: reporter
+    text: "name of sound # [INDEX]"
+    arguments:
+      INDEX:
+        type: number
+        defaultValue: 1
+  - opcode: reorderCostume
+    blockType: command
+    text: "reorder costume # [INDEX1] to index [INDEX2]"
+    arguments:
+      INDEX1:
+        type: number
+        defaultValue: 1
+      INDEX2:
+        type: number
+        defaultValue: 2
+  - opcode: reorderSound
+    blockType: command
+    text: "reorder sound # [INDEX1] to index [INDEX2]"
+    arguments:
+      INDEX1:
+        type: number
+        defaultValue: 1
+      INDEX2:
+        type: number
+        defaultValue: 2
+  - "---"
+  - blockType: label
+    text: "Project"
+  - opcode: openProject
+    blockType: command
+    text: "open project from URL [URL]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: ""
+  - opcode: openProjectKeeping
+    blockType: command
+    text: "open project from URL [URL] keeping [MODE]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: ""
+      MODE:
+        type: string
+        menu: keepModes
+        defaultValue: "this sprite"
+  - opcode: loadProjectFromData
+    blockType: command
+    text: "load project from [DATA] keeping [MODE]"
+    arguments:
+      DATA:
+        type: string
+        defaultValue: ""
+      MODE:
+        type: string
+        menu: keepModes
+        defaultValue: "nothing"
+  - opcode: saveProject
+    blockType: command
+    text: "save project as file [FILENAME]"
+    arguments:
+      FILENAME:
+        type: string
+        defaultValue: "project.sb3"
+  - opcode: projectValue
+    blockType: reporter
+    text: "project [EXPORT]"
+    arguments:
+      EXPORT:
+        type: string
+        menu: projectExports
+        defaultValue: "JSON"
+    disableMonitor: true
+  - opcode: projectInfo
+    blockType: reporter
+    text: "project [INFO]"
+    arguments:
+      INFO:
+        type: string
+        menu: projectInfo
+        defaultValue: "sprites"
+    disableMonitor: true
+  - opcode: projectJSONAt
+    blockType: reporter
+    text: "project JSON at [PATH]"
+    arguments:
+      PATH:
+        type: string
+        defaultValue: ""
+    disableMonitor: true
+  - "---"
+  - blockType: label
+    text: "Extensions"
+  - opcode: loadExtension
+    blockType: command
+    text: "load extension from URL [URL]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: "https://extensions.turbowarp.org/Skyhigh173/json.js"
+  - opcode: loadedExtensions
+    blockType: reporter
+    text: "loaded extensions"
+    disableMonitor: true

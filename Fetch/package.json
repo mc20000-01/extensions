@@ -1,0 +1,13 @@
+{
+  "name": "fetch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fetch URLs with methods, headers, bodies, response inspection and utilities",
+  "scripts": {
+    "validate": "extend validate",
+    "build": "extend build",
+    "dev": "extend dev",
+    "release": "extend publish"
+  }
+}

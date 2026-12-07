@@ -15,6 +15,8 @@ TurboWarp, PenguinMod and MistWarp extensions.
 | [Terminal Bridge](TerminalBridge) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/terminalbridge)](https://marketplace.sdisk.us/@sandisk/terminalbridge)                | Runs persistent shell commands through a local Python bridge.                                    | 2026-12-03 | 2026-12-03   |
 | [VM Tools](VMTools) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/vmtools)](https://marketplace.sdisk.us/@sandisk/vmtools)                 | VM introspection, frame capture, and cross-mod compatibility tools.                             | 2026-11-29 | 2026-11-29   |
 | [Drive VFS](DriveVFS) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/drivevfs)](https://marketplace.sdisk.us/@sandisk/drivevfs) | Encrypted virtual filesystem with drives, mounts, folders, files, links, locks, authentication and import/export. | 2026-12-04 | 2026-12-04 |
+| [Fetch](Fetch) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/fetch)](https://marketplace.sdisk.us/@sandisk/fetch) | Fetch URLs with methods, headers, bodies, response inspection and utilities. | 2026-12-07 | 2026-12-07 |
+| [Assets](Assets) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/assets)](https://marketplace.sdisk.us/@sandisk/assets) | Load, keep, replace and export sprites, costumes, sounds and whole projects. | 2026-12-07 | 2026-12-07 |
 
 ## Build and ship
 
