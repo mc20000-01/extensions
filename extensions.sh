@@ -11,7 +11,7 @@ Usage: ./extensions.sh [actions] [options]
 Actions (combine them):
   -b, --build            Validate and build every extension into build/ (default)
   -p, --publish          Build and publish every extension to the marketplace
-  -r, --release          Create or update a GitHub release for the current commit
+  -r, --release          Create or update a Rotur release for the current commit
   -c, --commit MESSAGE   Stage and commit all changes with MESSAGE
       --push             Push the current branch
   -h, --help             Show this help
@@ -137,34 +137,113 @@ publish_all() {
   done
 }
 
-release_all() {
-  if ! command -v gh >/dev/null 2>&1; then
-    echo "error: the GitHub CLI (gh) is required for --release" >&2
-    exit 1
-  fi
-  if [ ! -e build/ ]; then
-    echo "error: no build/ directory; run --build first" >&2
-    exit 1
-  fi
+rotur_api="https://git.rotur.dev/api/v1/repos/SanDisk/marketplace-extensions"
+rotur_auth=()
+rotur_sha=""
+rotur_release_id=""
 
-  local sha tag files
-  sha="$(git rev-parse HEAD)"
-  tag="build-$sha"
+json_get() {
+  local path="$1"
+  node -e '
+    let s = "";
+    process.stdin.on("data", (d) => s += d);
+    process.stdin.on("end", () => {
+      try {
+        let value = JSON.parse(s);
+        for (const key of process.argv[1].split(".")) {
+          value = value == null ? undefined : value[key];
+        }
+        if (value !== undefined && value !== null) process.stdout.write(String(value));
+      } catch {}
+    });
+  ' "$path"
+}
+
+json_asset_id() {
+  local name="$1"
+  node -e '
+    let s = "";
+    process.stdin.on("data", (d) => s += d);
+    process.stdin.on("end", () => {
+      try {
+        const release = JSON.parse(s);
+        const asset = (release.assets || []).find((item) => item.name === process.argv[1]);
+        if (asset) process.stdout.write(String(asset.id));
+      } catch {}
+    });
+  ' "$name"
+}
+
+init_rotur_auth() {
+  local creds user pass
+  if [ -n "${ROTUR_TOKEN:-}" ]; then
+    rotur_auth=(-H "Authorization: token ${ROTUR_TOKEN}")
+    return
+  fi
+  creds="$(printf 'protocol=https\nhost=git.rotur.dev\n\n' | git credential fill 2>/dev/null || true)"
+  user="$(printf '%s\n' "$creds" | sed -n 's/^username=//p' | head -n1)"
+  pass="$(printf '%s\n' "$creds" | sed -n 's/^password=//p' | head -n1)"
+  if [ -z "$pass" ]; then
+    echo "error: set ROTUR_TOKEN or store git credentials for git.rotur.dev" >&2
+    exit 1
+  fi
+  rotur_auth=(--user "$user:$pass")
+}
+
+ensure_rotur_release() {
+  local tag="$1" title="$2" notes="$3" json
+  json="$(curl -fsS "${rotur_auth[@]}" "$rotur_api/releases/tags/$tag" 2>/dev/null || true)"
+  rotur_release_id="$(printf '%s' "$json" | json_get id)"
+  if [ -n "$rotur_release_id" ]; then
+    echo "== updating release $tag"
+    curl -fsS -X PATCH "${rotur_auth[@]}" -H 'Content-Type: application/json' \
+      -d "{\"name\":\"$title\",\"body\":\"$notes\",\"target_commitish\":\"$rotur_sha\"}" \
+      "$rotur_api/releases/$rotur_release_id" >/dev/null
+  else
+    echo "== creating release $tag"
+    curl -fsS -X POST "${rotur_auth[@]}" -H 'Content-Type: application/json' \
+      -d "{\"tag_name\":\"$tag\",\"target_commitish\":\"$rotur_sha\",\"name\":\"$title\",\"body\":\"$notes\"}" \
+      "$rotur_api/releases" >/dev/null
+    json="$(curl -fsS "${rotur_auth[@]}" "$rotur_api/releases/tags/$tag")"
+    rotur_release_id="$(printf '%s' "$json" | json_get id)"
+  fi
+  if [ -z "$rotur_release_id" ]; then
+    echo "error: could not create or find release $tag" >&2
+    exit 1
+  fi
+}
+
+upload_rotur_assets() {
+  local id="$1" json file name asset_id
+  json="$(curl -fsS "${rotur_auth[@]}" "$rotur_api/releases/$id")"
+  for file in build/*.js; do
+    name="$(basename "$file")"
+    asset_id="$(printf '%s' "$json" | json_asset_id "$name")"
+    if [ -n "$asset_id" ]; then
+      curl -fsS -X DELETE "${rotur_auth[@]}" "$rotur_api/releases/$id/assets/$asset_id" >/dev/null
+    fi
+    curl -fsS -X POST "${rotur_auth[@]}" \
+      -F "attachment=@$file" "$rotur_api/releases/$id/assets?name=$name" >/dev/null
+    echo "  -> $name"
+  done
+}
+
+release_all() {
+  local files=()
   files=(build/*.js)
   if [ ! -e "${files[0]}" ]; then
     echo "error: no build artifacts; run --build first" >&2
     exit 1
   fi
 
-  if gh release view "$tag" >/dev/null 2>&1; then
-    echo "== updating release $tag"
-    gh release upload "$tag" "${files[@]}" --clobber
-  else
-    echo "== creating release $tag"
-    gh release create "$tag" "${files[@]}" \
-      --title "$sha" \
-      --notes "Built from commit $sha"
-  fi
+  rotur_sha="$(git rev-parse HEAD)"
+  init_rotur_auth
+
+  ensure_rotur_release "build-$rotur_sha" "$rotur_sha" "Built from commit $rotur_sha"
+  upload_rotur_assets "$rotur_release_id"
+
+  ensure_rotur_release "build-latest" "Latest build" "Latest builds from commit $rotur_sha"
+  upload_rotur_assets "$rotur_release_id"
 }
 
 if [ "$want_build" -eq 1 ] || [ "$want_publish" -eq 1 ] || [ "$want_release" -eq 1 ]; then
