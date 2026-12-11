@@ -23,6 +23,7 @@ export const setup = [
     let lastDurationMs = 0;
     let requestRunning = false;
     let bridgeUrl = DEFAULT_BRIDGE_URL;
+    let bridgePassword = "";
     let timeoutMs = DEFAULT_TIMEOUT_MS;
 
     const clearOutput = () => {
@@ -33,6 +34,9 @@ export const setup = [
     };
 
     const bridgeBaseUrl = () => bridgeUrl.trim().replace(/\/+$/, "").replace(/\/run$/, "");
+
+    const authHeaders = () =>
+      bridgePassword ? { "X-Bridge-Password": bridgePassword } : {};
 
     const fireOutput = () => {
       const runtime = Scratch.vm && Scratch.vm.runtime;

@@ -9,6 +9,26 @@ multi-line.
 The extension is unsandboxed and talks to `http://127.0.0.1:3050/run` by
 default. Change the address with `set bridge url to [URL]`.
 
+## Password
+
+The bridge requires a password. The first time you start the server it asks
+whether to type one or generate one. Generated passwords can come from a seed
+you choose or from a random seed.
+
+A password must be exactly 16 characters, contain a lowercase letter, an
+uppercase letter, a digit and a symbol, and score at least 4.00 on the bundled
+strength scorer. Generated passwords always meet the policy and are shown once.
+
+Only a salted PBKDF2 hash is saved, at
+`~/.config/terminalbridge/auth.json` on Linux and
+`%APPDATA%\TerminalBridge\auth.json` on Windows. Set `TERM_BRIDGE_AUTH_FILE`
+to use another path, or delete that file to choose a new password. For a
+headless first run, set `TERM_BRIDGE_PASSWORD` instead of using the prompt.
+
+After starting the server, give the same password to the extension with
+`set bridge password to [PASSWORD]`. The `/run` and `/health` endpoints require
+it in the `X-Bridge-Password` header (or as a bearer token).
+
 ## Bridge server
 
 Install the Python dependencies and run the server on the same machine as the
@@ -20,9 +40,10 @@ browser:
 Then load the built extension in TurboWarp, PenguinMod or MistWarp.
 
 The server reads `TERM_BRIDGE_HOST`, `TERM_BRIDGE_PORT`,
-`TERM_BRIDGE_MAX_OUTPUT` and `TERM_BRIDGE_TIMEOUT` from the environment. It
-serialises commands, keeps the shell alive between them, reports the real exit
-code, and exposes a `/health` endpoint used by the extension.
+`TERM_BRIDGE_MAX_OUTPUT`, `TERM_BRIDGE_TIMEOUT`, `TERM_BRIDGE_AUTH_FILE` and
+`TERM_BRIDGE_PASSWORD` from the environment. It serialises commands, keeps the
+shell alive between them, reports the real exit code, and exposes a `/health`
+endpoint used by the extension.
 
 You can also download the server and its requirements straight from the
 extension's palette with the **download bridge server** and
@@ -40,6 +61,7 @@ extension's palette with the **download bridge server** and
 - `bridge url` reports the current address.
 - `set bridge url to [URL]` points the extension at another bridge.
 - `set command timeout to [MS] ms` changes the request timeout (0 disables it).
+- `set bridge password to [PASSWORD]` authenticates the extension to the bridge.
 - `clear terminal output` forgets the last result.
 
 ## Development

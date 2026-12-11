@@ -12,7 +12,7 @@ export async function runCommand(args) {
       bridgeUrl,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ command: cmd }),
       },
       timeoutMs,
