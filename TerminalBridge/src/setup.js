@@ -80,6 +80,14 @@ export const setup = [
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
 
+    const resetConnection = () => {
+      bridgeUrl = DEFAULT_BRIDGE_URL;
+      bridgePassword = "";
+    };
+
+    // The extension outlives a project, so do not let a newly loaded project
+    // inherit the previous project's bridge address or password.
+    Scratch.vm.runtime.on("PROJECT_LOADED", resetConnection);
     Scratch.vm.runtime.on("RUNTIME_DISPOSED", clearOutput);
   },
 ];

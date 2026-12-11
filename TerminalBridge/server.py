@@ -13,6 +13,7 @@ import secrets
 import subprocess
 import sys
 import threading
+import time
 import uuid
 from functools import wraps
 from getpass import getpass
@@ -27,6 +28,15 @@ MAX_OUTPUT = int(os.environ.get("TERM_BRIDGE_MAX_OUTPUT", "1000000"))
 WAIT_TIMEOUT = float(os.environ.get("TERM_BRIDGE_TIMEOUT", "35"))
 
 AUTH_HEADER = "X-Bridge-Password"
+AUTH_MAX_FAILURES = max(
+    1, int(os.environ.get("TERM_BRIDGE_AUTH_MAX_FAILURES", "5"))
+)
+AUTH_WINDOW_SECONDS = max(
+    1.0, float(os.environ.get("TERM_BRIDGE_AUTH_WINDOW", "300"))
+)
+AUTH_LOCKOUT_SECONDS = max(
+    1.0, float(os.environ.get("TERM_BRIDGE_AUTH_LOCKOUT", "300"))
+)
 PASSWORD_LENGTH = 16
 MIN_PASSWORD_SCORE = 4.0
 PBKDF2_ITERATIONS = 250_000
@@ -388,28 +398,139 @@ def get_or_create_auth(path):
     return record
 
 
-def authorized(record):
+AUTH_ATTEMPTS = {}
+AUTH_ATTEMPTS_LOCK = threading.Lock()
+
+
+def _supplied_password():
     supplied = request.headers.get(AUTH_HEADER, "")
     if not supplied:
         header = request.headers.get("Authorization", "")
         if header.lower().startswith("bearer "):
             supplied = header[7:]
-    return bool(supplied) and verify_password(supplied, record)
+    return supplied
+
+
+def _lock_remaining(key, now):
+    state = AUTH_ATTEMPTS.get(key)
+    if not state:
+        return 0.0
+
+    locked_until = state["locked_until"]
+    if locked_until > now:
+        return locked_until - now
+
+    if locked_until or now - state["window_start"] > AUTH_WINDOW_SECONDS:
+        AUTH_ATTEMPTS.pop(key, None)
+    return 0.0
+
+
+def _record_failure(key, now):
+    state = AUTH_ATTEMPTS.get(key)
+    if state is None or now - state["window_start"] > AUTH_WINDOW_SECONDS:
+        state = {"window_start": now, "failures": 0, "locked_until": 0.0}
+
+    state["failures"] += 1
+    if state["failures"] >= AUTH_MAX_FAILURES:
+        state["failures"] = 0
+        state["window_start"] = now
+        state["locked_until"] = now + AUTH_LOCKOUT_SECONDS
+        print(
+            f"Locked out {key} for {AUTH_LOCKOUT_SECONDS:.0f}s "
+            f"after {AUTH_MAX_FAILURES} failed password attempts."
+        )
+    AUTH_ATTEMPTS[key] = state
+
+    for other, other_state in list(AUTH_ATTEMPTS.items()):
+        if (
+            other != key
+            and other_state["locked_until"] <= now
+            and now - other_state["window_start"] > AUTH_WINDOW_SECONDS
+        ):
+            del AUTH_ATTEMPTS[other]
+
+
+def check_auth(record):
+    key = request.remote_addr or "unknown"
+    now = time.monotonic()
+
+    with AUTH_ATTEMPTS_LOCK:
+        remaining = _lock_remaining(key, now)
+    if remaining > 0:
+        return "locked", remaining
+
+    supplied = _supplied_password()
+    if not supplied:
+        # A missing password is a configuration mistake, not a guess. Do not
+        # let a polling health check lock the user out before they set one.
+        return "missing", 0.0
+
+    if verify_password(supplied, record):
+        with AUTH_ATTEMPTS_LOCK:
+            AUTH_ATTEMPTS.pop(key, None)
+        return "ok", 0.0
+
+    now = time.monotonic()
+    with AUTH_ATTEMPTS_LOCK:
+        remaining = _lock_remaining(key, now)
+        if remaining > 0:
+            return "locked", remaining
+        _record_failure(key, now)
+    return "bad", 0.0
 
 
 def require_auth(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if not authorized(AUTH_RECORD):
+        status, remaining = check_auth(AUTH_RECORD)
+        if status == "ok":
+            return view(*args, **kwargs)
+
+        if status == "locked":
+            retry_after = max(1, math.ceil(remaining))
             response = jsonify(
-                {"error": "unauthorized", "auth": "bridge password required"}
+                {
+                    "error": "too many failed password attempts",
+                    "retry_after": retry_after,
+                }
             )
-            response.status_code = 401
-            response.headers["WWW-Authenticate"] = 'Bearer realm="Terminal Bridge"'
+            response.status_code = 429
+            response.headers["Retry-After"] = str(retry_after)
             return response
-        return view(*args, **kwargs)
+
+        response = jsonify(
+            {"error": "unauthorized", "auth": "bridge password required"}
+        )
+        response.status_code = 401
+        response.headers["WWW-Authenticate"] = 'Bearer realm="Terminal Bridge"'
+        return response
 
     return wrapped
+
+
+def reset_saved_password():
+    path = auth_file_path()
+    try:
+        if path.exists():
+            path.unlink()
+            print(f"Removed the saved password at {path}.")
+        else:
+            print(f"No saved password at {path}.")
+    except OSError as exc:
+        raise SystemExit(f"Could not remove {path}: {exc}")
+
+    get_or_create_auth(path)
+    print("Password rotated. Start the server again to use it.")
+
+
+if "--reset-password" in sys.argv[1:]:
+    reset_saved_password()
+    raise SystemExit(0)
+
+if "--help" in sys.argv[1:] or "-h" in sys.argv[1:]:
+    print("Usage: python server.py [--reset-password]")
+    print("  --reset-password  remove the saved password and set a new one")
+    raise SystemExit(0)
 
 
 def detect_os():

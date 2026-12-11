@@ -7,7 +7,10 @@ sessions persist, so `cd` and other state carry between commands. Output can be
 multi-line.
 
 The extension is unsandboxed and talks to `http://127.0.0.1:3050/run` by
-default. Change the address with `set bridge url to [URL]`.
+default. Change the address with `set bridge url to [URL]`. The address and
+password are not shared between projects: loading a project, including a new
+empty one, resets them to the default address and no password. Each project
+that needs another address or a password must set it again.
 
 ## Password
 
@@ -29,6 +32,21 @@ After starting the server, give the same password to the extension with
 `set bridge password to [PASSWORD]`. The `/run` and `/health` endpoints require
 it in the `X-Bridge-Password` header (or as a bearer token).
 
+Five wrong passwords from one client within five minutes lock that client out
+for five minutes. A locked-out request gets HTTP `429` with `Retry-After`, and
+even the correct password is refused until the lockout ends. Requests with no
+password do not count, so a polling `bridge server online?` check cannot lock
+you out. Change the limits with `TERM_BRIDGE_AUTH_MAX_FAILURES`,
+`TERM_BRIDGE_AUTH_WINDOW` (seconds) and `TERM_BRIDGE_AUTH_LOCKOUT` (seconds).
+Lockout state is kept in memory and clears when the server restarts.
+
+To rotate the password, stop the server and run:
+
+    python server.py --reset-password
+
+That removes the saved hash and runs the same password prompt again. With
+`TERM_BRIDGE_PASSWORD` set it uses that value instead of prompting.
+
 ## Bridge server
 
 Install the Python dependencies and run the server on the same machine as the
@@ -40,10 +58,11 @@ browser:
 Then load the built extension in TurboWarp, PenguinMod or MistWarp.
 
 The server reads `TERM_BRIDGE_HOST`, `TERM_BRIDGE_PORT`,
-`TERM_BRIDGE_MAX_OUTPUT`, `TERM_BRIDGE_TIMEOUT`, `TERM_BRIDGE_AUTH_FILE` and
-`TERM_BRIDGE_PASSWORD` from the environment. It serialises commands, keeps the
-shell alive between them, reports the real exit code, and exposes a `/health`
-endpoint used by the extension.
+`TERM_BRIDGE_MAX_OUTPUT`, `TERM_BRIDGE_TIMEOUT`, `TERM_BRIDGE_AUTH_FILE`,
+`TERM_BRIDGE_PASSWORD`, `TERM_BRIDGE_AUTH_MAX_FAILURES`,
+`TERM_BRIDGE_AUTH_WINDOW` and `TERM_BRIDGE_AUTH_LOCKOUT` from the environment.
+It serialises commands, keeps the shell alive between them, reports the real
+exit code, and exposes a `/health` endpoint used by the extension.
 
 You can also download the server and its requirements straight from the
 extension's palette with the **download bridge server** and
