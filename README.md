@@ -17,6 +17,7 @@ TurboWarp, PenguinMod and MistWarp extensions.
 | [Drive VFS](DriveVFS) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/drivevfs)](https://marketplace.sdisk.us/@sandisk/drivevfs) | Encrypted virtual filesystem with drives, mounts, folders, files, links, locks, authentication and import/export. | 2026-12-04 | 2026-12-04 |
 | [Fetch](Fetch) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/fetch)](https://marketplace.sdisk.us/@sandisk/fetch) | Fetch URLs with methods, headers, bodies, response inspection and utilities. | 2026-12-07 | 2026-12-07 |
 | [Assets](Assets) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/assets)](https://marketplace.sdisk.us/@sandisk/assets) | Load, keep, replace and export sprites, costumes, sounds and whole projects. | 2026-12-07 | 2026-12-07 |
+| [Pens and Tablets](PenTablet) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/pentablet)](https://marketplace.sdisk.us/@sandisk/pentablet) | Pen and touch input from a drawing tablet through PadStation's localhost event store. | 2026-12-09 | 2026-12-09 |
 
 ## Build and ship
 

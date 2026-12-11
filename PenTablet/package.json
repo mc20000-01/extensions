@@ -1,0 +1,13 @@
+{
+  "name": "pentablet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pen and touch input from a drawing tablet through PadStation's localhost event store",
+  "scripts": {
+    "validate": "extend validate",
+    "build": "extend build",
+    "dev": "extend dev",
+    "release": "extend publish"
+  }
+}

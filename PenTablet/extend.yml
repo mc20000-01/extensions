@@ -1,0 +1,111 @@
+name: "Pens and Tablets"
+version: "0.1.0"
+description: "Pen and touch input from a drawing tablet through PadStation's localhost event store"
+author: "sandisk/mc20000 jamie@sdisk.us"
+license: "Apache-2.0"
+
+entryPoint: "src/index.js"
+outputPath: "dist/extension.js"
+
+extension:
+  id: "pentablet"
+  name: "Pens and Tablets"
+  className: "PenTabletExtension"
+  color1: "#6366F1"
+  color2: "#4F46E5"
+  color3: "#4338CA"
+  isUnsandboxed: true
+
+blocks:
+  - blockType: label
+    text: "Connection"
+  - opcode: connect
+    blockType: command
+    text: "connect to padstation at [URL]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: "ws://127.0.0.1:8765/ws"
+  - opcode: disconnect
+    blockType: command
+    text: "disconnect from padstation"
+  - opcode: isConnected
+    blockType: boolean
+    text: "padstation connected?"
+  - opcode: padstationUrl
+    blockType: reporter
+    text: "padstation url"
+  - opcode: checkServer
+    blockType: command
+    text: "check padstation at [URL]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: "ws://127.0.0.1:8765/ws"
+  - opcode: isOnline
+    blockType: boolean
+    text: "padstation online?"
+  - opcode: pointerMode
+    blockType: reporter
+    text: "padstation pointer mode"
+  - opcode: hasPressure
+    blockType: boolean
+    text: "padstation pressure available?"
+  - opcode: lastErrorBlock
+    blockType: reporter
+    text: "last padstation error"
+  - "---"
+  - blockType: label
+    text: "Pen"
+  - opcode: penX
+    blockType: reporter
+    text: "pen x (0-1)"
+  - opcode: penY
+    blockType: reporter
+    text: "pen y (0-1)"
+  - opcode: stageX
+    blockType: reporter
+    text: "pen stage x"
+  - opcode: stageY
+    blockType: reporter
+    text: "pen stage y"
+  - opcode: pressure
+    blockType: reporter
+    text: "pen pressure"
+  - opcode: isDown
+    blockType: boolean
+    text: "pen touching?"
+  - opcode: tool
+    blockType: reporter
+    text: "pen tool"
+  - opcode: lastEventType
+    blockType: reporter
+    text: "last pointer event"
+  - opcode: lastSequence
+    blockType: reporter
+    text: "last pointer sequence"
+  - opcode: eventCountBlock
+    blockType: reporter
+    text: "pointer events received"
+  - opcode: resetPointer
+    blockType: command
+    text: "reset pointer state"
+  - "---"
+  - blockType: label
+    text: "Events"
+  - opcode: whenPointer
+    blockType: event
+    isEdgeActivated: false
+    text: "when padstation sends a pointer event"
+  - opcode: whenDown
+    blockType: event
+    isEdgeActivated: false
+    text: "when pen touches down"
+  - opcode: whenUp
+    blockType: event
+    isEdgeActivated: false
+    text: "when pen lifts"
+  - opcode: whenMove
+    blockType: event
+    isEdgeActivated: false
+    text: "when pen moves"
