@@ -1,5 +1,5 @@
 name: "Pens and Tablets"
-version: "0.1.1"
+version: "0.1.2"
 description: "Pen and touch input from a drawing tablet through PadStation's localhost event store"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
