@@ -75,14 +75,16 @@ else
 fi
 
 extensions=()
-for config in */extend.yml; do
+for config in */extend.yaml */extend.yml; do
   [ -e "$config" ] || continue
-  dir="${config%/extend.yml}"
+  dir="${config%/extend.yaml}"
+  dir="${dir%/extend.yml}"
+  case " ${extensions[*]-} " in *" $dir "*) continue ;; esac
   extensions+=("$dir")
 done
 
 if [ "${#extensions[@]}" -eq 0 ]; then
-  echo "error: no extensions with an extend.yml found" >&2
+  echo "error: no extensions with an extend.yaml found" >&2
   exit 1
 fi
 
@@ -99,21 +101,25 @@ build_all() {
   mkdir -p build
   for dir in "${extensions[@]}"; do
     echo "== $dir"
-    (cd "$dir" && "${EXTEND[@]}" validate && "${EXTEND[@]}" build)
+    local config="extend.yaml"
+    [ -f "$dir/extend.yaml" ] || config="extend.yml"
+    (cd "$dir" && "${EXTEND[@]}" validate --config "$config" && "${EXTEND[@]}" build --config "$config")
 
-    local output_path version ext_id full_output
-    output_path=$(yaml_value "$dir/extend.yml" outputPath)
+    local output_path version ext_id full_output config
+    config="$dir/extend.yaml"
+    [ -f "$config" ] || config="$dir/extend.yml"
+    output_path=$(yaml_value "$config" outputPath)
     [ -n "$output_path" ] || output_path="dist/extension.js"
     if [[ "$output_path" == ../* ]]; then
       full_output="$(realpath "$dir/$output_path")"
     else
       full_output="$dir/$output_path"
     fi
-    version=$(yaml_value "$dir/extend.yml" version)
-    ext_id=$(yaml_value "$dir/extend.yml" id)
+    version=$(yaml_value "$config" version)
+    ext_id=$(yaml_value "$config" id)
 
-    [ -n "$ext_id" ] || { echo "  !! missing id in $dir/extend.yml" >&2; exit 1; }
-    [ -n "$version" ] || { echo "  !! missing version in $dir/extend.yml" >&2; exit 1; }
+    [ -n "$ext_id" ] || { echo "  !! missing id in $config" >&2; exit 1; }
+    [ -n "$version" ] || { echo "  !! missing version in $config" >&2; exit 1; }
 
     if [ ! -f "$full_output" ]; then
       echo "  !! output not found: $full_output" >&2
@@ -129,10 +135,12 @@ build_all() {
 publish_all() {
   for dir in "${extensions[@]}"; do
     echo "== publishing $dir"
+    local config="extend.yaml"
+    [ -f "$dir/extend.yaml" ] || config="extend.yml"
     if [ -n "$token" ]; then
-      (cd "$dir" && "${EXTEND[@]}" publish --token "$token")
+      (cd "$dir" && "${EXTEND[@]}" publish --config "$config" --token "$token")
     else
-      (cd "$dir" && "${EXTEND[@]}" publish)
+      (cd "$dir" && "${EXTEND[@]}" publish --config "$config")
     fi
   done
 }
