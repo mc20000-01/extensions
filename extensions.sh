@@ -132,16 +132,43 @@ build_all() {
   done
 }
 
+publish_one() {
+  local dir="$1" config log rc
+  config="extend.yaml"
+  [ -f "$dir/extend.yaml" ] || config="extend.yml"
+
+  while true; do
+    log="$(mktemp)"
+    set +e
+    if [ -n "$token" ]; then
+      (cd "$dir" && "${EXTEND[@]}" publish --config "$config" --token "$token") 2>&1 | tee "$log"
+    else
+      (cd "$dir" && "${EXTEND[@]}" publish --config "$config") 2>&1 | tee "$log"
+    fi
+    rc=${PIPESTATUS[0]}
+    set -e
+
+    if [ "$rc" -eq 0 ]; then
+      rm -f "$log"
+      return 0
+    fi
+
+    if grep -Eqi "awaiting review|Only one version can wait for review" "$log"; then
+      echo "  .. awaiting review; retrying in 30s"
+      rm -f "$log"
+      sleep 30
+      continue
+    fi
+
+    rm -f "$log"
+    return "$rc"
+  done
+}
+
 publish_all() {
   for dir in "${extensions[@]}"; do
     echo "== publishing $dir"
-    local config="extend.yaml"
-    [ -f "$dir/extend.yaml" ] || config="extend.yml"
-    if [ -n "$token" ]; then
-      (cd "$dir" && "${EXTEND[@]}" publish --config "$config" --token "$token")
-    else
-      (cd "$dir" && "${EXTEND[@]}" publish --config "$config")
-    fi
+    publish_one "$dir"
   done
 }
 
