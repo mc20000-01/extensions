@@ -71,7 +71,7 @@ fi
 if command -v extend >/dev/null 2>&1; then
   EXTEND=(extend)
 else
-  EXTEND=(npx --yes @triflare/extend)
+  EXTEND=(npx --yes @triflarejs/extend@latest)
 fi
 
 extensions=()
@@ -130,7 +130,7 @@ publish_all() {
   for dir in "${extensions[@]}"; do
     echo "== publishing $dir"
     if [ -n "$token" ]; then
-      (cd "$dir" && TRIFLARE_TOKEN="$token" "${EXTEND[@]}" publish)
+      (cd "$dir" && "${EXTEND[@]}" publish --token "$token")
     else
       (cd "$dir" && "${EXTEND[@]}" publish)
     fi
