@@ -1,5 +1,5 @@
 name: "Assets"
-version: "0.1.0"
+version: "0.1.1"
 description: "Load, keep, replace and export sprites, costumes, sounds and whole projects"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
