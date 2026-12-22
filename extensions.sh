@@ -185,12 +185,46 @@ bump_semver() {
   printf '%s.%s.%s\n' "$major" "$minor" "$patch"
 }
 
+build_hashes_file=".build-hashes"
+
+extension_hash() {
+  local dir="$1"
+  find "$dir" -type f \
+    -not -path '*/node_modules/*' \
+    -not -path '*/dist/*' \
+    -print0 2>/dev/null | sort -z |
+    xargs -0 sha256sum 2>/dev/null |
+    sha256sum | awk '{print $1}'
+}
+
+hash_for() {
+  local dir="$1"
+  if [ -f "$build_hashes_file" ]; then
+    awk -F '\t' -v d="$dir" '$1 == d { print $2 }' "$build_hashes_file" | tail -n1
+  fi
+}
+
+save_hash() {
+  local dir="$1" hash="$2" tmp
+  tmp="$(mktemp)"
+  tmp_files+=("$tmp")
+  if [ -f "$build_hashes_file" ]; then
+    awk -F '\t' -v d="$dir" '$1 != d' "$build_hashes_file" > "$tmp" || true
+  fi
+  printf '%s\t%s\n' "$dir" "$hash" >> "$tmp"
+  mv "$tmp" "$build_hashes_file"
+}
+
 bump_all_versions() {
   local dir config old_version new_version
   local count=0
 
+  if [ "${#bump_targets[@]}" -eq 0 ]; then
+    echo "== no changed extensions to bump"
+    return 0
+  fi
   echo "== bumping versions ($bump_level)"
-  for dir in "${extensions[@]}"; do
+  for dir in "${bump_targets[@]}"; do
     config="$(config_for "$dir")"
     old_version="$(yaml_value "$config" version)"
     if [ -z "$old_version" ]; then
@@ -318,12 +352,20 @@ NODE
 }
 
 build_all() {
-  rm -rf build
+  if [ "${#build_targets[@]}" -eq 0 ]; then
+    echo "== no changed extensions to build"
+    mkdir -p build
+    touch build/.layout-v2
+    return 0
+  fi
+  if [ ! -f build/.layout-v2 ]; then
+    rm -rf build
+  fi
   mkdir -p build
   local dir config output_path version ext_id full_output log rc warnings
   local failures=0
 
-  for dir in "${extensions[@]}"; do
+  for dir in "${build_targets[@]}"; do
     echo "== $dir"
     config="$(config_for "$dir")"
 
@@ -377,13 +419,32 @@ build_all() {
       continue
     fi
 
-    cp "$full_output" "build/${ext_id}-v${version}.js"
-    cp "$full_output" "build/${ext_id}-latest.js"
-    echo "  -> build/${ext_id}-v${version}.js"
+    if [ -d "build/$ext_id" ]; then
+      shopt -s nullglob
+      for oldver_dir in "build/$ext_id"/*/; do
+        [ -d "$oldver_dir" ] || continue
+        oldver="$(basename "$oldver_dir")"
+        [ "$oldver" = "$version" ] && continue
+        mkdir -p "build/old/$ext_id"
+        if [ ! -e "build/old/$ext_id/$oldver" ]; then
+          mv "$oldver_dir" "build/old/$ext_id/$oldver"
+        else
+          rm -rf "$oldver_dir"
+        fi
+      done
+      find "build/$ext_id" -maxdepth 1 -type f -delete
+      shopt -u nullglob
+    fi
+    mkdir -p "build/$ext_id/$version"
+    cp "$full_output" "build/$ext_id/$version/${ext_id}-v${version}.js"
+    cp "$full_output" "build/$ext_id/$version/${ext_id}-latest.js"
+    echo "  -> build/$ext_id/$version/${ext_id}-v${version}.js"
+    save_hash "$dir" "$(extension_hash "$dir")"
   done
 
+  touch build/.layout-v2
   echo "== build summary"
-  for dir in "${extensions[@]}"; do
+  for dir in "${build_targets[@]}"; do
     if [ -n "${build_failed[$dir]:-}" ]; then
       printf '  %-18s FAILED\n' "$dir"
     else
@@ -439,12 +500,22 @@ publish_order() {
 }
 
 publish_all() {
-  local dir
+  local dir count
   local -a ordered=()
+
+  if [ "${#publish_targets[@]}" -eq 0 ]; then
+    echo "== no changed extensions to publish"
+    return 0
+  fi
 
   while IFS= read -r dir; do
     ordered+=("$dir")
-  done < <(publish_order)
+  done < <(
+    for dir in "${publish_targets[@]}"; do
+      count="${warning_counts[$dir]:-0}"
+      printf '%d\t%s\n' "$count" "$dir"
+    done | sort -n -k1,1 -k2,2 | cut -f2-
+  )
 
   echo "== publish order (fewest warnings first)"
   for dir in "${ordered[@]}"; do
@@ -585,7 +656,7 @@ ensure_rotur_release() {
 upload_rotur_assets() {
   local id="$1" json file name asset_id
   json="$(curl -fsS "${rotur_auth[@]}" "$rotur_api/releases/$id")"
-  for file in build/*.js; do
+  while IFS= read -r -d '' file; do
     [ -e "$file" ] || continue
     name="$(basename "$file")"
     asset_id="$(printf '%s' "$json" | json_asset_id "$name")"
@@ -595,13 +666,13 @@ upload_rotur_assets() {
     curl -fsS -X POST "${rotur_auth[@]}" \
       -F "attachment=@$file" "$rotur_api/releases/$id/assets?name=$name" >/dev/null
     echo "  -> $name"
-  done
+  done < <(find build -type f -name '*.js' -not -path 'build/old/*' -print0)
 }
 
 release_all() {
   local files=()
-  files=(build/*.js)
-  if [ ! -e "${files[0]}" ]; then
+  while IFS= read -r -d '' f; do files+=("$f"); done < <(find build -type f -name '*.js' -not -path 'build/old/*' -print0)
+  if [ "${#files[@]}" -eq 0 ]; then
     echo "error: no build artifacts; run --build first" >&2
     exit 1
   fi
@@ -616,13 +687,57 @@ release_all() {
   upload_rotur_assets "$rotur_release_id"
 }
 
+changed_extensions=()
+build_targets=()
+publish_targets=()
+for dir in "${extensions[@]}"; do
+  h="$(extension_hash "$dir")"
+  old="$(hash_for "$dir")"
+  if [ "$h" != "$old" ]; then
+    changed_extensions+=("$dir")
+  fi
+done
+
+layout_missing=0
+[ -f build/.layout-v2 ] || layout_missing=1
+for dir in "${extensions[@]}"; do
+  needs=0
+  if [ "$layout_missing" -eq 1 ]; then
+    needs=1
+  elif [[ " ${changed_extensions[*]} " == *" $dir "* ]]; then
+    needs=1
+  else
+    config="$(config_for "$dir")"
+    ext_id="$(yaml_value "$config" id)"
+    version="$(yaml_value "$config" version)"
+    if [ ! -f "build/$ext_id/$version/${ext_id}-v${version}.js" ]; then
+      needs=1
+    fi
+  fi
+  if [ "$needs" -eq 1 ]; then
+    build_targets+=("$dir")
+  fi
+done
+
+if [ "$want_publish" -eq 1 ]; then
+  publish_targets=("${changed_extensions[@]}")
+fi
+
 load_rotur_credentials
 if [ -n "$rotur_user" ] && [ -n "$rotur_pass" ]; then
   save_rotur_credentials
 fi
 
+bump_targets=("${changed_extensions[@]}")
 if [ "$want_vbump" -eq 1 ]; then
-  bump_all_versions
+  if [ "${#bump_targets[@]}" -eq 0 ]; then
+    echo "== no changed extensions to bump"
+  else
+    bump_all_versions
+    for dir in "${bump_targets[@]}"; do
+      save_hash "$dir" "$(extension_hash "$dir")"
+    done
+  fi
 fi
 
 if [ "$want_vbump$want_build$want_publish$want_release$want_commit" != "00000" ]; then

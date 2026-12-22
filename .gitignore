@@ -157,3 +157,6 @@ rotur-credentials*
 *password*
 *.token
 *.secret
+
+# extension build hashes (local cache)
+.build-hashes

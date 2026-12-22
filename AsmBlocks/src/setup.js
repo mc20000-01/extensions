@@ -641,7 +641,15 @@ export function setup() {
       },
     };
     const distroText = Cast.toString(distro).trim();
-    if (distroText) options.distro = distroText;
+    // Only http(s) URLs or absolute paths work as distro images on the web.
+    // Bare names such as "arch" resolve against the editor page and 404,
+    // so ignore them and boot the base BusyBox shell instead.
+    if (
+      distroText &&
+      (/^https?:\/\//i.test(distroText) || distroText.startsWith("/"))
+    ) {
+      options.distro = distroText;
+    }
     const vm = await sdk.createKernel(options);
     linuxVm = vm;
     linuxBooted = true;
