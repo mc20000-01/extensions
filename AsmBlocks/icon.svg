@@ -5,7 +5,7 @@
     <g transform="translate(28,28) scale(3)" stroke="#fff" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <path d="m8 16 4 4-4 4"/>
       <path d="M14 20h8"/>
-      <path d="M6 6h12v12H6z" stroke-opacity=".5"/>
+      <rect x="4" y="12" width="20" height="20" rx="3"/>
     </g>
     <rect x="82" y="82" width="42" height="42" rx="10" fill="#915d82"/>
     <g transform="translate(86,86) scale(1.4166667)" stroke="#fff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
