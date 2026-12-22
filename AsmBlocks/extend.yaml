@@ -1,5 +1,5 @@
 name: "AsmBlocks"
-version: "0.1.4"
+version: "0.1.5"
 description: "Custom WebAssembly functions with variable and list passthrough, plus an unkernel Linux VM with CLI, mouse, keyboard and framebuffer blocks"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
@@ -193,6 +193,9 @@ blocks:
       URL:
         type: string
         defaultValue: "https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs"
+  - opcode: linuxAllDistros
+    blockType: reporter
+    text: "all distros"
   - opcode: bootLinux
     blockType: command
     text: "boot linux vm memory [MEM] MB display [W] x [H] distro [DISTRO]"

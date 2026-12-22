@@ -3,6 +3,10 @@ export function setLinuxUrl(args) {
   linuxSdk = null;
 }
 
+export function linuxAllDistros() {
+  return JSON.stringify(["alpine", "debian"]);
+}
+
 export async function bootLinux(args) {
   linuxLastError = "";
   try {

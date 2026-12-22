@@ -79,7 +79,8 @@ Other blocks: `wasm functions` (JSON names), `wasm function [name] defined?`,
 `boot linux vm memory [512] MB display [640] x [480] distro [url]` starts an
 [unkernel](https://github.com/pithings/unkernel) browser VM. Leave `distro`
 empty for the base BusyBox shell. A distro image URL needs an http(s) server
-that supports range requests. `stop linux vm` stops it.
+that supports range requests. `all distros` reports the base distro names as a
+JSON array (`["alpine","debian"]`). `stop linux vm` stops it.
 
 The browser SDK is downloaded on first boot from
 `https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs`.

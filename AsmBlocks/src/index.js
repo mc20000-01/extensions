@@ -19,6 +19,7 @@ import {
 } from "./blocks/wasm.js";
 import {
   setLinuxUrl,
+  linuxAllDistros,
   bootLinux,
   stopLinux,
   linuxRunning,
@@ -73,6 +74,7 @@ export const blocks = {
   clearWasmFunctions,
   setWatUrl,
   setLinuxUrl,
+  linuxAllDistros,
   bootLinux,
   stopLinux,
   linuxRunning,
