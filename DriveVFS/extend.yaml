@@ -1,5 +1,5 @@
 name: "Drive VFS"
-version: "0.1.5"
+version: "0.1.6"
 description: "An encrypted virtual filesystem with drives, mounts, folders, files, links and vfs"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"

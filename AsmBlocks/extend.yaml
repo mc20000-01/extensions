@@ -1,5 +1,5 @@
 name: "AsmBlocks"
-version: "0.1.1"
+version: "0.1.2"
 description: "Custom WebAssembly functions with variable and list passthrough, plus an unkernel Linux VM with CLI, mouse, keyboard and framebuffer blocks"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"

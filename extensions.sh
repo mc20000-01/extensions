@@ -560,13 +560,19 @@ ensure_rotur_release() {
   if [ -n "$rotur_release_id" ]; then
     echo "== updating release $tag"
     body="$(json_body "name=$title" "body=$notes" "target_commitish=$rotur_sha")"
-    curl -fsS -X PATCH "${rotur_auth[@]}" -H 'Content-Type: application/json' \
-      -d "$body" "$rotur_api/releases/$rotur_release_id" >/dev/null
+    if ! curl -fsS -X PATCH "${rotur_auth[@]}" -H 'Content-Type: application/json' \
+      -d "$body" "$rotur_api/releases/$rotur_release_id" >/dev/null; then
+      echo "error: could not update release $tag (check auth and that $rotur_sha exists on git.rotur.dev)" >&2
+      exit 1
+    fi
   else
     echo "== creating release $tag"
     body="$(json_body "tag_name=$tag" "target_commitish=$rotur_sha" "name=$title" "body=$notes")"
-    curl -fsS -X POST "${rotur_auth[@]}" -H 'Content-Type: application/json' \
-      -d "$body" "$rotur_api/releases" >/dev/null
+    if ! curl -fsS -X POST "${rotur_auth[@]}" -H 'Content-Type: application/json' \
+      -d "$body" "$rotur_api/releases" >/dev/null; then
+      echo "error: could not create release $tag (check auth and that $rotur_sha is pushed to git.rotur.dev)" >&2
+      exit 1
+    fi
     json="$(curl -fsS "${rotur_auth[@]}" "$rotur_api/releases/tags/$tag")"
     rotur_release_id="$(printf '%s' "$json" | json_get id)"
   fi
