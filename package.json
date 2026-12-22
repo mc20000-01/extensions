@@ -14,10 +14,10 @@
     "build": "./extensions.sh --build",
     "publish": "./extensions.sh --publish",
     "release": "./extensions.sh --release",
-    "test:moremaths": "node moremaths/test/run.mjs audit.mjs",
-    "test:moremaths:fuzz": "node moremaths/test/fuzz.mjs",
-    "test:moremaths:timing": "node moremaths/test/timing.mjs",
-    "test:moremaths:vm": "node moremaths/test/vm-load.mjs",
+    "test:moremaths": "node MoreMaths/test/run.mjs audit.mjs",
+    "test:moremaths:fuzz": "node MoreMaths/test/fuzz.mjs",
+    "test:moremaths:timing": "node MoreMaths/test/timing.mjs",
+    "test:moremaths:vm": "node MoreMaths/test/vm-load.mjs",
     "test:moremaths:all": "extend build --config MoreMaths/extend.yaml && npm run test:moremaths && npm run test:moremaths:vm && npm run test:moremaths:fuzz && npm run test:moremaths:timing"
   }
 }

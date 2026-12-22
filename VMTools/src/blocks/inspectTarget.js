@@ -1,14 +1,8 @@
 export function inspectTarget(args, util) {
-  const rt = util.target.runtime;
-  const targetId = args.TARGET_ID;
+  const { rt } = window.__VM_TOOLS__;
+  const { findTarget, toReportValue } = window.__VM_TOOLS__;
+  const target = findTarget(rt, args.TARGET_ID);
   const prop = args.PROP;
-
-  let target;
-  if (!targetId || targetId === "stage") {
-    target = rt.targets.find(t => t.isStage);
-  } else {
-    target = rt.targets.find(t => t.id === targetId || t.name === targetId);
-  }
 
   if (!target) return null;
 
@@ -16,15 +10,15 @@ export function inspectTarget(args, util) {
     case "blocks":
       return Object.keys(target.blocks._blocks).length;
     case "variables":
-      return Object.keys(target.variables);
+      return toReportValue(Object.keys(target.variables));
     case "lists":
-      return Object.keys(target.lists);
+      return toReportValue(Object.keys(target.lists));
     case "costumes":
       return target.costumes?.length || 0;
     case "sounds":
       return target.sounds?.length || 0;
     case "position":
-      return { x: target.x, y: target.y };
+      return toReportValue({ x: target.x, y: target.y });
     case "direction":
       return target.direction;
     case "visible":
@@ -38,7 +32,7 @@ export function inspectTarget(args, util) {
     case "videoState":
       return target.videoState;
     case "all":
-      return {
+      return toReportValue({
         id: target.id,
         name: target.name,
         isStage: target.isStage,
@@ -54,8 +48,8 @@ export function inspectTarget(args, util) {
         visible: target.visible,
         size: target.size,
         layer: target.layer,
-      };
+      });
     default:
-      return target[prop] ?? null;
+      return toReportValue(target[prop] ?? null);
   }
 }

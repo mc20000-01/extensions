@@ -76,9 +76,7 @@ export function factorialOf(value) {
   const n = Math.trunc(Scratch.Cast.toNumber(value));
   if (!Number.isFinite(n) || n < 0) return NaN;
   if (n > 170) return Infinity;
-  let total = 1;
-  for (let i = 2; i <= n; i++) total *= i;
-  return total;
+  return FACTORIAL_TABLE[n];
 }
 
 export function doubleFactorialOf(value) {
@@ -958,7 +956,7 @@ export function lookupList(reference, util) {
     }
     const variables = target.variables;
     if (variables) {
-      for (const id of Object.keys(variables)) {
+      for (const id in variables) {
         const variable = variables[id];
         if (!variable || variable.type !== "list") continue;
         if (id === key || variable.name === key) return variable;
@@ -1561,11 +1559,16 @@ export function hypergeometricCdfOf(value, drawn, successes, population) {
 }
 
 export function entropyOfBits(values) {
-  const numbers = values.filter((value) => value > 0);
-  const total = numbers.reduce((sum, value) => sum + value, 0);
+  let total = 0;
+  for (let i = 0; i < values.length; i++) {
+    const value = values[i];
+    if (value > 0) total += value;
+  }
   if (!(total > 0)) return 0;
   let entropy = 0;
-  for (const value of numbers) {
+  for (let i = 0; i < values.length; i++) {
+    const value = values[i];
+    if (value <= 0) continue;
     const share = value / total;
     entropy -= share * Math.log2(share);
   }

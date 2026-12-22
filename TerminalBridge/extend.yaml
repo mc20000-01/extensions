@@ -1,5 +1,5 @@
 name: "Terminal Bridge"
-version: "0.3.3"
+version: "0.3.5"
 description: "Run shell commands from TurboWarp through a local Python bridge"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "MIT"
@@ -82,7 +82,7 @@ blocks:
     arguments:
       URL:
         type: string
-        defaultValue: "http://127.0.0.1:3050/run"
+        defaultValue: "127.0.0.1:3050/run"
   - opcode: setTimeoutBlock
     blockType: command
     text: "set command timeout to [MS] ms"
@@ -97,6 +97,9 @@ blocks:
       PASSWORD:
         type: string
         defaultValue: ""
+  - opcode: resetBridge
+    blockType: command
+    text: "reset bridge connection"
   - "---"
   - blockType: label
     text: "Setup"

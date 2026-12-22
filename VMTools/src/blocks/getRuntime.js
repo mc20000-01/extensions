@@ -1,6 +1,6 @@
 export function getRuntime(args, util) {
   const rt = util.target.runtime;
-  const prop = args.PROP;
+  const prop = String(args.PROP ?? "");
 
   try {
     const keys = prop.split(".");
@@ -8,7 +8,7 @@ export function getRuntime(args, util) {
     for (const k of keys) {
       val = val?.[k];
     }
-    return val;
+    return window.__VM_TOOLS__.toReportValue(val);
   } catch {
     return null;
   }

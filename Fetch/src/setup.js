@@ -99,9 +99,11 @@ export function setup() {
   };
 
   const getHeader = (headers, name) => {
-    const wanted = toText(name).toLowerCase();
-    for (const [key, value] of Object.entries(headers || {})) {
-      if (key.toLowerCase() === wanted) return value;
+    if (!headers) return "";
+    const wanted = toText(name).trim().toLowerCase();
+    if (!wanted) return "";
+    for (const key in headers) {
+      if (key.toLowerCase() === wanted) return headers[key];
     }
     return "";
   };
@@ -109,7 +111,14 @@ export function setup() {
   const mergeHeaders = (extra) => {
     const out = {};
     for (const [key, value] of defaultHeaders) out[key] = value;
-    Object.assign(out, parseHeaders(extra));
+    const parsed = parseHeaders(extra);
+    for (const name of Object.keys(parsed)) {
+      const wanted = name.toLowerCase();
+      for (const key of Object.keys(out)) {
+        if (key.toLowerCase() === wanted) delete out[key];
+      }
+      out[name] = parsed[name];
+    }
     return out;
   };
 
@@ -155,12 +164,19 @@ export function setup() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const pathCache = new Map();
   const getPath = (value, path) => {
-    const parts = toText(path)
-      .replace(/\[["']?([^\]"']+)["']?\]/g, ".$1")
-      .split(".")
-      .map((part) => part.trim())
-      .filter(Boolean);
+    const raw = toText(path);
+    let parts = pathCache.get(raw);
+    if (!parts) {
+      parts = raw
+        .replace(/\[["']?([^\]"']+)["']?\]/g, ".$1")
+        .split(".")
+        .map((part) => part.trim())
+        .filter(Boolean);
+      if (pathCache.size > 500) pathCache.clear();
+      pathCache.set(raw, parts);
+    }
     let current = value;
     for (const part of parts) {
       if (current === undefined || current === null) return "";
@@ -175,11 +191,15 @@ export function setup() {
     if (kind === "none" || kind === "empty") return "";
     if (kind === "json") {
       if (!state.text) return "";
-      try {
-        return JSON.parse(state.text);
-      } catch {
-        return "";
+      if (!state._parsed) {
+        state._parsed = true;
+        try {
+          state._json = JSON.parse(state.text);
+        } catch {
+          state._json = undefined;
+        }
       }
+      return state._json === undefined ? "" : state._json;
     }
     if (kind === "blob") {
       if (!state.buffer) return "";

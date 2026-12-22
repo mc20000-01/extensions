@@ -1,5 +1,6 @@
 export function colorUnder(args, util) {
   const r = vm.renderer;
+  if (!r) return "";
   const id = util.target.drawableID;
   const bounds = r._touchingBounds(id); // clamped to the stage, so no offstage
   if (!bounds) return "";
@@ -7,13 +8,19 @@ export function colorUnder(args, util) {
   if (!data) return "";
 
   const drawable = r._allDrawables[id];
+  if (!drawable) return "";
   drawable.updateCPURenderAttributes();
   const D = drawable.constructor;
-  const sid = stageTarget().drawableID;
+  const stage = stageTarget();
+  if (!stage) return "";
+  const sid = stage.drawableID;
   // the backdrop comes from the cache, everything else is blended live
-  const cands = r
-    ._candidatesTouching(id, r._visibleDrawList || r._drawList)
-    .filter((c) => c.id !== sid);
+  const touching = r._candidatesTouching(id, r._visibleDrawList || r._drawList) || [];
+  const cands = [];
+  for (let k = 0; k < touching.length; k++) {
+    const candidate = touching[k];
+    if (candidate.id !== sid && candidate.drawable) cands.push(candidate.drawable);
+  }
 
   const step = Math.max(
     1,
@@ -25,6 +32,7 @@ export function colorUnder(args, util) {
   let n = 0;
   let missed = false;
   let sdReady = false;
+  let stageD = null;
 
   for (let y = bounds.bottom; y <= bounds.top; y += step) {
     for (let x = bounds.left; x <= bounds.right; x += step) {
@@ -37,7 +45,7 @@ export function colorUnder(args, util) {
       let pb = 0;
       let a = 1;
       for (let k = 0; k < cands.length; k++) {
-        D.sampleColor4b(point, cands[k].drawable, tmp);
+        D.sampleColor4b(point, cands[k], tmp);
         pr += tmp[0] * a;
         pg += tmp[1] * a;
         pb += tmp[2] * a;
@@ -51,10 +59,11 @@ export function colorUnder(args, util) {
         if (!filled[i]) {
           missed = true;
           if (!sdReady) {
-            stageDrawable().updateCPURenderAttributes();
+            stageD = stageDrawable();
+            if (stageD) stageD.updateCPURenderAttributes();
             sdReady = true;
           }
-          fillIdx(i);
+          fillIdx(i, stageD);
         }
         pr += data[i * 3] * a;
         pg += data[i * 3 + 1] * a;

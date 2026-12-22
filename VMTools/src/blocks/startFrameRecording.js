@@ -1,11 +1,10 @@
 export function startFrameRecording(args, util) {
-  const { rt, captureCanvas } = window.__VM_TOOLS__;
-  const fps = args.FPS || 30;
-  const maxFrames = args.MAX || 300;
+  const { rt, captureCanvas, setRecorder, recordedFrames } = window.__VM_TOOLS__;
+  const fps = Math.max(1, Number(args.FPS) || 30);
+  const maxFrames = Math.max(1, Math.floor(Number(args.MAX) || 300));
+  const frames = recordedFrames();
 
-  const { recordedFrames, setRecorder } = window.__VM_TOOLS__;
-
-  recordedFrames.length = 0;
+  frames.length = 0;
 
   const interval = 1000 / fps;
   let lastTime = 0;
@@ -15,8 +14,8 @@ export function startFrameRecording(args, util) {
     if (now - lastTime >= interval) {
       const frame = captureCanvas("png");
       if (frame) {
-        recordedFrames.push({ time: now, data: frame });
-        if (recordedFrames.length >= maxFrames) {
+        frames.push({ time: now, data: frame });
+        if (frames.length >= maxFrames) {
           clearInterval(recorder);
           setRecorder(null);
         }

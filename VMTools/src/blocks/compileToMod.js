@@ -1,7 +1,7 @@
 export function compileToMod(args, util) {
-  const { modRestrictions, currentMod } = window.__VM_TOOLS__;
-  const targetMod = args.MOD;
-  const restrictions = modRestrictions[targetMod] || modRestrictions.scratch3;
+  const { currentMod, normalizeMod, restrictionsFor, toReportValue } = window.__VM_TOOLS__;
+  const targetMod = normalizeMod(args.MOD);
+  const restrictions = restrictionsFor(targetMod);
 
   // This is a simplified compiler that adapts blocks for target mod
   const adaptations = [];
@@ -22,11 +22,11 @@ export function compileToMod(args, util) {
     adaptations.push("Fallback to canvas2D renderer");
   }
 
-  return {
+  return toReportValue({
     sourceMod: currentMod,
     targetMod,
     restrictions,
     adaptations,
     compatible: Object.values(restrictions).every(v => v === true || typeof v === "number"),
-  };
+  });
 }

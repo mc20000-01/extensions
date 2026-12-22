@@ -46,6 +46,12 @@ export function setup() {
     "quintillion",
   ];
 
+  const FACTORIAL_TABLE = new Float64Array(171);
+  FACTORIAL_TABLE[0] = 1;
+  for (let i = 1; i <= 170; i++) {
+    FACTORIAL_TABLE[i] = FACTORIAL_TABLE[i - 1] * i;
+  }
+
   const PHYSICS_CONSTANTS = {
     speedOfLight: 299792458,
     speedOfSoundInAir: 343,
@@ -463,7 +469,7 @@ export function setup() {
       if (primes[middle] <= cap) low = middle + 1;
       else high = middle;
     }
-    return primes.slice(0, low);
+    return low === primes.length ? primes : primes.slice(0, low);
   }
 
   function countPrimesUpTo(limit) {

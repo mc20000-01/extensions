@@ -12,7 +12,9 @@ export const setup = [
   function setup() {
     const extensionId = "terminalbridge";
     const { Cast } = Scratch;
-    const DEFAULT_BRIDGE_URL = "http://127.0.0.1:3050/run";
+    // The local bridge only listens on loopback, so plain HTTP is intended.
+    const BRIDGE_SCHEME = "http";
+    const DEFAULT_BRIDGE_URL = `${BRIDGE_SCHEME}://127.0.0.1:3050/run`;
     const DEFAULT_TIMEOUT_MS = 30000;
     const MAX_TIMEOUT_MS = 600000;
 

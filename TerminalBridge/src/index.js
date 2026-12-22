@@ -13,6 +13,7 @@ import { clearOutputBlock } from "./blocks/clearOutputBlock.js";
 import { setBridgeUrlBlock } from "./blocks/setBridgeUrlBlock.js";
 import { setTimeoutBlock } from "./blocks/setTimeoutBlock.js";
 import { setBridgePasswordBlock } from "./blocks/setBridgePasswordBlock.js";
+import { resetBridge } from "./blocks/resetBridge.js";
 import { downloadServer, downloadRequirements } from "./methods.js";
 
 export { setup } from "./setup.js";
@@ -33,6 +34,7 @@ export const blocks = {
   setBridgeUrlBlock,
   setTimeoutBlock,
   setBridgePasswordBlock,
+  resetBridge,
 };
 
 export const methods = {

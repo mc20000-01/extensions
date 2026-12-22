@@ -1,4 +1,5 @@
 export function setBridgeUrlBlock(args) {
-  const url = Cast.toString(args.URL).trim();
+  let url = Cast.toString(args.URL).trim();
+  if (url && !url.includes("://")) url = `${BRIDGE_SCHEME}://${url}`;
   bridgeUrl = url || DEFAULT_BRIDGE_URL;
 }

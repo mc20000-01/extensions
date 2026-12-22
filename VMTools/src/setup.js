@@ -154,16 +154,56 @@ export function setup() {
     return canvas.toDataURL(mime, quality);
   };
 
+  const normalizeMod = (mod) => {
+    const key = String(mod ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]/g, "")
+      .replace("mod", "");
+    if (key === "scratch" || key === "scratch3" || key === "scratch30") return "scratch3";
+    return key;
+  };
+
+  const restrictionsFor = (mod) =>
+    modRestrictions[normalizeMod(mod)] || modRestrictions.scratch3;
+
+  const findTarget = (runtime, targetId) => {
+    const id = String(targetId ?? "").trim();
+    if (!id || id === "stage") {
+      if (typeof runtime.getTargetForStage === "function") return runtime.getTargetForStage();
+      return runtime.targets.find((t) => t.isStage) || null;
+    }
+    if (typeof runtime.getTargetById === "function") {
+      const byId = runtime.getTargetById(id);
+      if (byId) return byId;
+    }
+    return (
+      runtime.targets.find(
+        (t) => t.id === id || t.name === id || (t.getName && t.getName() === id),
+      ) || null
+    );
+  };
+
+  const toReportValue = (value) =>
+    value !== null && typeof value === "object" ? JSON.stringify(value) : value;
+
   // Export for blocks
   window.__VM_TOOLS__ = {
     vm,
     rt,
     currentMod,
     modRestrictions,
+    normalizeMod,
+    restrictionsFor,
+    findTarget,
+    toReportValue,
     fractureReporters,
     captureCanvas,
     recordedFrames: () => recordedFrames,
-    setRecorder: (r) => { recorder = r; },
+    setRecorder: (r) => {
+      if (recorder && recorder !== r) clearInterval(recorder);
+      recorder = r;
+    },
     getRecorder: () => recorder,
   };
 }

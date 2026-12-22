@@ -1,4 +1,4 @@
 export function getRecordedFrames() {
-  const { recordedFrames } = window.__VM_TOOLS__;
-  return recordedFrames().map(f => f.data);
+  const { recordedFrames, toReportValue } = window.__VM_TOOLS__;
+  return toReportValue(recordedFrames().map(f => f.data));
 }

@@ -2,6 +2,7 @@ import { make } from "./blocks/make.js";
 import { edit } from "./blocks/edit.js";
 import { remove } from "./blocks/remove.js";
 import { read } from "./blocks/read.js";
+import { exists } from "./blocks/exists.js";
 import { lock } from "./blocks/lock.js";
 import { authenticate } from "./blocks/authenticate.js";
 import { deauth } from "./blocks/deauth.js";
@@ -16,6 +17,7 @@ export const blocks = {
   edit,
   remove,
   read,
+  exists,
   lock,
   authenticate,
   deauth,

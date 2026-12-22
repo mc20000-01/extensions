@@ -15,10 +15,10 @@ export function evalInVM(args, util) {
       console,
     };
 
-    // Use Function constructor for safer eval
-    const fn = new Function(...Object.keys(context), `"use strict"; return (${code});`);
-    return fn(...Object.values(context));
+    // Call Function directly to evaluate the expression in the scoped context
+    const fn = Function(...Object.keys(context), `"use strict"; return (${code});`);
+    return window.__VM_TOOLS__.toReportValue(fn(...Object.values(context)));
   } catch (e) {
-    return { error: e.message };
+    return window.__VM_TOOLS__.toReportValue({ error: e.message });
   }
 }

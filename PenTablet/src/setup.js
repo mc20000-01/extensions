@@ -6,7 +6,12 @@ export const setup = [
     const DEFAULT_STAGE_WIDTH = 480;
     const DEFAULT_STAGE_HEIGHT = 360;
     const KINDS = ["down", "move", "up", "tap"];
+    const KIND_SET = new Set(KINDS);
     const TOOLS = ["pen", "eraser", "finger"];
+    const TOOL_SET = new Set(TOOLS);
+    const stageSizeCache = { width: DEFAULT_STAGE_WIDTH, height: DEFAULT_STAGE_HEIGHT };
+    const doFetch =
+      Scratch.fetch || (typeof fetch === "function" ? fetch.bind(window) : null);
 
     let socket = null;
     let connected = false;
@@ -31,15 +36,15 @@ export const setup = [
 
     const stageSize = () => {
       const vmRuntime = runtime();
-      const width =
+      stageSizeCache.width =
         vmRuntime && Number(vmRuntime.stageWidth) > 0
           ? Number(vmRuntime.stageWidth)
           : DEFAULT_STAGE_WIDTH;
-      const height =
+      stageSizeCache.height =
         vmRuntime && Number(vmRuntime.stageHeight) > 0
           ? Number(vmRuntime.stageHeight)
           : DEFAULT_STAGE_HEIGHT;
-      return { width, height };
+      return stageSizeCache;
     };
 
     const clamp01 = (value, fallback) => {
@@ -69,9 +74,9 @@ export const setup = [
 
       const type = String(data.type || "").toLowerCase();
       const rawKind = String(data.kind || (type === "pointer" ? "" : type)).toLowerCase();
-      if (type !== "pointer" && KINDS.indexOf(rawKind) === -1) return null;
+      if (type !== "pointer" && !KIND_SET.has(rawKind)) return null;
 
-      const kind = KINDS.indexOf(rawKind) === -1 ? "move" : rawKind;
+      const kind = KIND_SET.has(rawKind) ? rawKind : "move";
       const tool = String(data.tool || "").toLowerCase();
 
       return {
@@ -79,7 +84,7 @@ export const setup = [
         x: clamp01(data.x, 0),
         y: clamp01(data.y, 0),
         pressure: clamp01(data.pressure, 0),
-        tool: TOOLS.indexOf(tool) === -1 ? "finger" : tool,
+        tool: TOOL_SET.has(tool) ? tool : "finger",
         seq: finiteOr(data.seq, lastSeq + 1),
         time: finiteOr(data.time, Date.now() / 1000),
       };
@@ -139,9 +144,10 @@ export const setup = [
     };
 
     const openSocket = (url) => {
+      const target = String(url == null ? "" : url).trim() || DEFAULT_URL;
+      if (socket && target === padUrl && (connected || socket.readyState === 0)) return;
       closeSocket();
 
-      const target = String(url == null ? "" : url).trim() || DEFAULT_URL;
       padUrl = target;
       lastError = "";
       replayUntil = -1;
@@ -191,8 +197,6 @@ export const setup = [
 
     const probeServer = async (url) => {
       const base = httpBase(url);
-      const doFetch =
-        Scratch.fetch || (typeof fetch === "function" ? fetch.bind(window) : null);
 
       if (!doFetch) {
         online = false;

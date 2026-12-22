@@ -22,6 +22,7 @@ from pathlib import Path
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
+SCHEME = "http"
 HOST = os.environ.get("TERM_BRIDGE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TERM_BRIDGE_PORT", "3050"))
 MAX_OUTPUT = int(os.environ.get("TERM_BRIDGE_MAX_OUTPUT", "1000000"))
@@ -734,5 +735,5 @@ def run():
 
 
 if __name__ == "__main__":
-    print(f"Listening on http://{HOST}:{PORT}")
+    print(f"Listening on {SCHEME}://{HOST}:{PORT}")
     app.run(host=HOST, port=PORT)

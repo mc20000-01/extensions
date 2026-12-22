@@ -91,7 +91,7 @@ export function setup() {
     }
   };
 
-  const unlockKey = async (lock) => {
+  const unlockKey = (lock) => {
     if (keyCache.has(lock)) return keyCache.get(lock);
     let found = null;
     for (const entry of auth.values()) {
@@ -217,7 +217,7 @@ export function setup() {
     if (!node) throw new Error("path not found");
     const found = findLock(node);
     if (!found) return { path, original, node, key: null, mode: "none" };
-    const key = await unlockKey(found.lock);
+    const key = unlockKey(found.lock);
     if (!key) {
       if (found.lock.mode === "full") throw new Error("path not found");
       throw new Error("locked: authenticate first");
@@ -235,7 +235,7 @@ export function setup() {
     if (!node.enc) return node.text || "";
     if (key) return decryptText(node.enc, key);
     const found = findLock(node);
-    const fallback = found ? await unlockKey(found.lock) : null;
+    const fallback = found ? unlockKey(found.lock) : null;
     if (!fallback) throw new Error("locked: authenticate first");
     return decryptText(node.enc, fallback);
   };
@@ -245,7 +245,7 @@ export function setup() {
     for (const node of nodes.values()) {
       if (parentPath(node.path) !== path) continue;
       const found = findLock(node);
-      const key = found ? await unlockKey(found.lock) : null;
+      const key = found ? unlockKey(found.lock) : null;
       if (found && found.lock.mode === "full" && !key) continue;
       const rel = node.path === path ? "" : node.path.slice(path.length + 1);
       result.push({
@@ -379,7 +379,7 @@ export function setup() {
     for (const item of targets) {
       const found = findLock(item);
       if (!found || found.node.path === path) continue;
-      const key = await unlockKey(found.lock);
+      const key = unlockKey(found.lock);
       if (!key) {
         if (found.lock.mode === "full") throw new Error("path not found");
         throw new Error("locked: authenticate first");
@@ -402,7 +402,7 @@ export function setup() {
 
     if (mode === "none") {
       if (!node.lock) return "";
-      let key = await unlockKey(node.lock);
+      let key = unlockKey(node.lock);
       if (!key && password) {
         const candidate = await deriveLockKey(
           password,
@@ -435,7 +435,7 @@ export function setup() {
     let oldKey = null;
 
     if (oldLock) {
-      oldKey = await unlockKey(oldLock);
+      oldKey = unlockKey(oldLock);
       if (!oldKey) {
         const candidate = await deriveLockKey(
           password,

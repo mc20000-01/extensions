@@ -12,6 +12,25 @@ export function setup() {
     (typeof window !== "undefined" && window.fetch ? window.fetch.bind(window) : null);
 
   const kept = new Map();
+  const IMAGE_TYPE_BY_EXTENSION = {
+    png: "image/png",
+    svg: "image/svg+xml",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    jfif: "image/jpeg",
+    gif: "image/gif",
+    webp: "image/webp",
+    bmp: "image/bmp",
+  };
+  const BITMAP_TYPES = new Set([
+    "image/png",
+    "image/bmp",
+    "image/jpg",
+    "image/jpeg",
+    "image/jfif",
+    "image/webp",
+    "image/gif",
+  ]);
 
   const toText = (value) => (value === undefined || value === null ? "" : String(value));
 
@@ -87,30 +106,10 @@ export function setup() {
   const inferImageType = (blob, url) => {
     const type = toText(blob.type).toLowerCase();
     if (type && type !== "application/octet-stream") return type;
-    const extension = splitExtension(url);
-    const map = {
-      png: "image/png",
-      svg: "image/svg+xml",
-      jpg: "image/jpeg",
-      jpeg: "image/jpeg",
-      jfif: "image/jpeg",
-      gif: "image/gif",
-      webp: "image/webp",
-      bmp: "image/bmp",
-    };
-    return map[extension] || type;
+    return IMAGE_TYPE_BY_EXTENSION[splitExtension(url)] || type;
   };
 
-  const typeIsBitmap = (type) =>
-    [
-      "image/png",
-      "image/bmp",
-      "image/jpg",
-      "image/jpeg",
-      "image/jfif",
-      "image/webp",
-      "image/gif",
-    ].includes(type);
+  const typeIsBitmap = (type) => BITMAP_TYPES.has(type);
 
   const soundDataFormat = (blob, url) => {
     const type = toText(blob.type).toLowerCase();
@@ -127,28 +126,43 @@ export function setup() {
   };
 
   const getTargetFromMenu = (targetName, util) => {
-    const name = toText(targetName);
-    if (name === "_myself_") return originalTarget(util);
-    return runtime.getSpriteTargetByName(name) || null;
+    const name = toText(targetName).trim();
+    if (!name || name === "_myself_" || name.toLowerCase() === "myself") {
+      return originalTarget(util);
+    }
+    const direct = runtime.getSpriteTargetByName(name);
+    if (direct) return direct;
+    const wanted = name.toLowerCase();
+    for (const target of runtime.targets) {
+      if (!target.isOriginal || target.isStage) continue;
+      const spriteName = toText(target.sprite.name || target.getName()).trim();
+      if (spriteName.toLowerCase() === wanted) return target;
+    }
+    return null;
   };
 
   const getSoundIndexByName = (soundName, util) => {
     const sounds = (util && util.target && util.target.sprite && util.target.sprite.sounds) || [];
-    const wanted = toText(soundName);
+    const wanted = toText(soundName).trim();
+    let fallback = -1;
     for (let i = 0; i < sounds.length; i += 1) {
-      if (sounds[i].name === wanted) return i;
+      const name = toText(sounds[i].name);
+      if (name === wanted) return i;
+      if (fallback < 0 && name.toLowerCase() === wanted.toLowerCase()) fallback = i;
     }
-    return -1;
+    return fallback;
   };
 
   const getTargetsMenu = () => {
     const out = [];
+    const seen = new Set();
     const editing = vm.editingTarget;
     if (editing && !editing.isStage) out.push({ text: "myself", value: "_myself_" });
     for (const target of runtime.targets) {
       if (target.isOriginal && !target.isStage) {
         const name = target.sprite.name || target.getName();
-        if (!out.some((item) => item.value === name)) {
+        if (!seen.has(name)) {
+          seen.add(name);
           out.push({ text: name, value: name });
         }
       }
@@ -247,12 +261,19 @@ export function setup() {
     return text;
   };
 
+  const pathCache = new Map();
   const getPath = (value, path) => {
-    const parts = toText(path)
-      .replace(/\[["']?([^\]"']+)["']?\]/g, ".$1")
-      .split(".")
-      .map((part) => part.trim())
-      .filter(Boolean);
+    const raw = toText(path);
+    let parts = pathCache.get(raw);
+    if (!parts) {
+      parts = raw
+        .replace(/\[["']?([^\]"']+)["']?\]/g, ".$1")
+        .split(".")
+        .map((part) => part.trim())
+        .filter(Boolean);
+      if (pathCache.size > 500) pathCache.clear();
+      pathCache.set(raw, parts);
+    }
     let current = value;
     for (const part of parts) {
       if (current === undefined || current === null) return "";
@@ -275,15 +296,17 @@ export function setup() {
   };
 
   const counts = () => {
-    const originals = runtime.targets.filter((target) => target.isOriginal);
+    let sprites = 0;
     let costumes = 0;
     let sounds = 0;
-    for (const target of originals) {
+    for (const target of runtime.targets) {
+      if (!target.isOriginal) continue;
       costumes += target.sprite.costumes.length;
       sounds += target.sprite.sounds.length;
+      if (!target.isStage) sprites += 1;
     }
     return {
-      sprites: originals.filter((target) => !target.isStage).length,
+      sprites,
       costumes,
       sounds,
       targets: runtime.targets.length,

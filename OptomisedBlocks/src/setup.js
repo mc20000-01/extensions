@@ -120,7 +120,7 @@ export function setup() {
     t.updateMonitor = false;
     t.blockContainer = fn.container;
     t.pushStack(fn.first);
-    if (rt.compilerOptions.enabled) t.tryCompile(); // cached in fn.container
+    if (rt.compilerOptions && rt.compilerOptions.enabled) t.tryCompile(); // cached in fn.container
     const seq = rt.sequencer;
     const prev = seq.activeThread;
     seq.stepThread(t);

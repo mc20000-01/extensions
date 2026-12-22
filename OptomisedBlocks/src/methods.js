@@ -9,7 +9,7 @@ export function runModes() {
 
 // palette button
 export function make() {
-  const n = prompt("Function name?");
+  const n = (prompt("Function name?") || "").trim();
   if (n) get(n);
   vm.extensionManager.refreshBlocks();
 }

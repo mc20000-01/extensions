@@ -1,9 +1,7 @@
 export function adaptForMod(args, util) {
-  const { vm, modRestrictions } = window.__VM_TOOLS__;
-  const targetMod = args.MOD.toLowerCase().replace("mod", "");
-  const restrictions = modRestrictions[targetMod];
-
-  if (!restrictions) return;
+  const { normalizeMod, restrictionsFor } = window.__VM_TOOLS__;
+  const targetMod = normalizeMod(args.MOD);
+  const restrictions = restrictionsFor(targetMod);
 
   // Log adaptations needed
   console.log(`[VMTools] Adapting extension for ${targetMod}:`, restrictions);

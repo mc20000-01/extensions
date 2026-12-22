@@ -28,13 +28,16 @@ export function lastBodyAs(args) {
 
 export function lastJSONAt(args) {
   if (!lastResponse.text) return "";
-  let parsed;
-  try {
-    parsed = JSON.parse(lastResponse.text);
-  } catch {
-    return "";
+  if (!lastResponse._parsed) {
+    lastResponse._parsed = true;
+    try {
+      lastResponse._json = JSON.parse(lastResponse.text);
+    } catch {
+      lastResponse._json = undefined;
+    }
   }
-  return getPath(parsed, args.PATH);
+  if (lastResponse._json === undefined) return "";
+  return getPath(lastResponse._json, args.PATH);
 }
 
 export function lastURL() {

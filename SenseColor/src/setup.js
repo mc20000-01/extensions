@@ -55,16 +55,17 @@ export function setup() {
     const s = stageTarget();
     const d = stageDrawable();
     if (!s || !d) return;
-    const k =
-      (d.skin ? d.skin.id : "") + "|" + Object.values(s.effects).join(",");
+    let effectKey = "";
+    for (const effect in s.effects) effectKey += s.effects[effect] + ",";
+    const k = (d.skin ? d.skin.id : "") + "|" + effectKey;
     if (k !== key) {
       key = k;
       reset();
     }
   };
 
-  const fillIdx = (i) => {
-    const sd = stageDrawable();
+  const fillIdx = (i, sd) => {
+    if (!sd) return;
     const cx = i % CW;
     const cy = (i / CW) | 0;
     point[0] = -W / 2 + cx * CELL + CELL / 2;
@@ -92,7 +93,7 @@ export function setup() {
           const i = cy * CW + cx;
           if (filled[i]) continue;
           missing = true;
-          fillIdx(i);
+          fillIdx(i, sd);
           if (over()) return;
         }
       }
@@ -101,7 +102,7 @@ export function setup() {
     while (cursor < CW * CH) {
       const i = cursor++;
       if (filled[i]) continue;
-      fillIdx(i);
+      fillIdx(i, sd);
       if (over()) return;
     }
   };

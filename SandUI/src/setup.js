@@ -62,16 +62,14 @@ export function setup() {
     return { left: 0, top: 0, width: rt.stageWidth || 480, height: rt.stageHeight || 360 };
   };
 
-  const place = (el, x, y, w, h) => {
-    const r = stageRect();
+  const place = (el, x, y, w, h, r = stageRect()) => {
     el.style.left = `${r.left + (Number(x) || 0)}px`;
     el.style.top = `${r.top + (Number(y) || 0)}px`;
     el.style.width = `${w}px`;
     el.style.height = `${h}px`;
   };
 
-  const ensureCanvas = () => {
-    const r = stageRect();
+  const ensureCanvas = (r = stageRect()) => {
     const w = Math.max(1, rt.stageWidth || 480);
     const h = Math.max(1, rt.stageHeight || 360);
     if (canvas.width !== w) canvas.width = w;
@@ -88,19 +86,22 @@ export function setup() {
     clicked.add(key);
   };
 
+  const controlOf = (item) =>
+    item.control || (item.control = item.el.querySelector("input, textarea, select"));
+
   const applyValue = (item, value) => {
     const key = item.id;
     if (item.type === "checkbox" || item.type === "toggle") {
       const checked = value === true || value === "true" || Number(value) === 1;
       values.set(key, checked);
-      const input = item.el.querySelector("input");
+      const input = controlOf(item);
       if (input) input.checked = checked;
       return;
     }
     if (item.type === "slider") {
       const n = Number(value) || 0;
       values.set(key, n);
-      const input = item.el.querySelector("input");
+      const input = controlOf(item);
       if (input) input.value = String(n);
       return;
     }
@@ -111,7 +112,7 @@ export function setup() {
       return;
     }
     if (item.type === "button") {
-      const button = item.el.querySelector("button");
+      const button = item.button || (item.button = item.el.querySelector("button"));
       if (button) button.textContent = String(value ?? "");
       values.set(key, value);
       return;
@@ -128,7 +129,7 @@ export function setup() {
       item.type === "time" ||
       item.type === "dropdown"
     ) {
-      const control = item.el.querySelector("input, textarea, select");
+      const control = controlOf(item);
       if (control) control.value = String(value ?? "");
       values.set(key, value);
       return;
@@ -136,7 +137,8 @@ export function setup() {
     if (item.type === "radio") {
       const wanted = String(value ?? "");
       values.set(key, wanted);
-      for (const input of Array.from(item.el.querySelectorAll("input"))) {
+      if (!item.radios) item.radios = Array.from(item.el.querySelectorAll("input"));
+      for (const input of item.radios) {
         input.checked = input.value === wanted;
       }
       return;
@@ -147,7 +149,7 @@ export function setup() {
         .map((part) => part.trim())
         .filter(Boolean);
       values.set(key, wanted.join("|"));
-      const select = item.el.querySelector("select");
+      const select = controlOf(item);
       if (select) {
         for (const option of Array.from(select.children)) {
           option.selected = wanted.includes(option.value);
@@ -157,7 +159,7 @@ export function setup() {
     }
     if (item.type === "image") {
       values.set(key, value);
-      const image = item.el.querySelector("img");
+      const image = item.image || (item.image = item.el.querySelector("img"));
       if (image) image.src = String(value ?? "");
       return;
     }
@@ -196,11 +198,12 @@ export function setup() {
   };
 
   const repositionAll = () => {
+    const r = stageRect();
     for (const item of elements.values()) {
-      place(item.el, item.x, item.y, item.w, item.h);
+      place(item.el, item.x, item.y, item.w, item.h, r);
       if (item.type === "progress") applyValue(item, values.get(item.id) ?? 0);
     }
-    ensureCanvas();
+    ensureCanvas(r);
   };
 
   window.addEventListener("resize", repositionAll);
@@ -231,9 +234,13 @@ export function setup() {
     let table = null;
     let tree = null;
     let body = null;
+    let controlEl = null;
+    let buttonEl = null;
+    let imageEl = null;
 
     const makeInput = (inputType) => {
       const input = doc.createElement("input");
+      controlEl = input;
       input.type = inputType;
       input.style.width = "100%";
       input.style.height = "100%";
@@ -255,6 +262,7 @@ export function setup() {
       el.style.background = "transparent";
     } else if (t === "button") {
       const button = doc.createElement("button");
+      buttonEl = button;
       button.textContent = label;
       button.style.width = "100%";
       button.style.height = "100%";
@@ -311,6 +319,7 @@ export function setup() {
       if (inputType === "color" && !input.value) input.value = "#ffffff";
     } else if (t === "textarea") {
       const control = doc.createElement("textarea");
+      controlEl = control;
       control.value = String(values.get(key) ?? label);
       control.style.width = "100%";
       control.style.height = "100%";
@@ -324,6 +333,7 @@ export function setup() {
       el.appendChild(control);
     } else if (t === "dropdown") {
       const select = doc.createElement("select");
+      controlEl = select;
       select.style.width = "100%";
       select.style.height = "100%";
       select.style.background = "rgba(0, 0, 0, 0.45)";
@@ -332,6 +342,7 @@ export function setup() {
       el.appendChild(select);
     } else if (t === "listbox") {
       const select = doc.createElement("select");
+      controlEl = select;
       select.multiple = true;
       select.size = "4";
       select.style.width = "100%";
@@ -351,6 +362,7 @@ export function setup() {
       el.style.color = tint;
     } else if (t === "image") {
       const image = doc.createElement("img");
+      imageEl = image;
       image.src = label;
       image.alt = key;
       image.style.width = "100%";
@@ -514,6 +526,7 @@ export function setup() {
       el.appendChild(body);
     } else if (t === "file") {
       const input = doc.createElement("input");
+      controlEl = input;
       input.type = "file";
       input.style.width = "100%";
       input.style.height = "100%";
@@ -552,6 +565,10 @@ export function setup() {
       body,
       tint,
       choices: [],
+      control: controlEl,
+      button: buttonEl,
+      image: imageEl,
+      radios: null,
     };
     elements.set(key, item);
     place(el, item.x, item.y, w, h);
@@ -610,7 +627,10 @@ export function setup() {
   const setTable = (item, text) => {
     const table = item.table;
     if (!table) return;
-    const rows = String(text ?? "")
+    const value = String(text ?? "");
+    if (item.tableText === value) return;
+    item.tableText = value;
+    const rows = value
       .split(";")
       .map((row) => row.trim())
       .filter(Boolean)
@@ -648,8 +668,11 @@ export function setup() {
   };
 
   const setTree = (item, text) => {
+    const value = String(text ?? "");
+    if (item.treeText === value) return;
+    item.treeText = value;
     item.el.innerHTML = "";
-    const nodes = String(text ?? "")
+    const nodes = value
       .split("|")
       .map((part) => part.trim())
       .filter(Boolean);
@@ -685,7 +708,29 @@ export function setup() {
       .split("|")
       .map((part) => part.trim())
       .filter(Boolean);
+    const previous = item.options;
+    const unchanged =
+      Array.isArray(previous) &&
+      previous.length === options.length &&
+      previous.every((value, index) => value === options[index]);
     item.options = options;
+    if (unchanged) {
+      if (
+        item.type === "tabs" ||
+        item.type === "menu" ||
+        item.type === "toolbar" ||
+        item.type === "radio"
+      ) {
+        applyValue(item, values.get(item.id) ?? (item.type === "radio" ? "" : options[0] ?? ""));
+        return;
+      }
+      const existing = controlOf(item);
+      if (existing) {
+        if (item.type === "listbox") applyValue(item, values.get(item.id) ?? "");
+        else existing.value = String(values.get(item.id) ?? options[0] ?? "");
+        return;
+      }
+    }
     if (item.type === "tabs" || item.type === "menu" || item.type === "toolbar") {
       item.el.innerHTML = "";
       item.choices = [];
@@ -732,7 +777,7 @@ export function setup() {
       applyValue(item, values.get(item.id) ?? "");
       return;
     }
-    const control = item.el.querySelector("select");
+    const control = controlOf(item);
     if (!control) return;
     for (const child of Array.from(control.children)) child.remove();
     for (const optionText of options) {
@@ -839,7 +884,7 @@ export function setup() {
       item.type === "date" ||
       item.type === "time"
     ) {
-      const control = item.el.querySelector("input, textarea, select");
+      const control = controlOf(item);
       if (control) {
         control.value = `${control.value}${value}`;
         values.set(item.id, control.value);
@@ -873,7 +918,7 @@ export function setup() {
       return;
     }
     if (item.type === "listbox") {
-      const select = item.el.querySelector("select");
+      const select = controlOf(item);
       if (select) {
         const option = doc.createElement("option");
         option.value = value;
@@ -899,7 +944,7 @@ export function setup() {
       return;
     }
     if (item.type === "button") {
-      const button = item.el.querySelector("button");
+      const button = item.button || (item.button = item.el.querySelector("button"));
       if (button) {
         button.textContent = `${button.textContent || ""}${value}`;
         values.set(item.id, button.textContent);
