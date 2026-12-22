@@ -2,6 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# git-old is the raw git-old binary; fall back to git-old where it is missing
+if ! command -v git-old >/dev/null 2>&1; then
+  git-old() { git "$@"; }
+fi
+
 usage() {
   cat <<'EOF'
 Build, publish, release and ship every extension in this repo.
@@ -23,7 +28,9 @@ Actions (combine them):
 Options:
   -t, --token TOKEN      Marketplace token. Defaults to $TRIFLARE_TOKEN.
                          Omit to use `extend login`
-  -m, --message MESSAGE  Commit message (same as --commit)
+  -m, --message MESSAGE  Commit/push message (same as --commit)
+  --rotur-user USER      Rotur git user to save
+  --rotur-pass PASS      Rotur git password to save
 
 Examples:
   ./extensions.sh
@@ -36,6 +43,9 @@ EOF
 
 token="${TRIFLARE_TOKEN:-}"
 message=""
+rotur_user="${ROTUR_USER:-${ROTUR_GIT_USER:-}}"
+rotur_pass="${ROTUR_PASS:-${ROTUR_GIT_PASSWORD:-${ROTUR_PASSWORD:-}}}"
+rotur_credentials_file="${ROTUR_CREDENTIALS_FILE:-.rotur-credentials}"
 want_build=0
 want_publish=0
 want_release=0
@@ -75,6 +85,21 @@ while [ $# -gt 0 ]; do
     -t | --token)
       [ $# -ge 2 ] || { echo "error: $1 needs a token" >&2; exit 2; }
       token="$2"
+      shift 2
+      ;;
+    --rotur-user | --rotur-username | --git-user | --git-username)
+      [ $# -ge 2 ] || { echo "error: $1 needs a user" >&2; exit 2; }
+      rotur_user="$2"
+      shift 2
+      ;;
+    --rotur-pass | --rotur-password | --git-pass | --git-password)
+      [ $# -ge 2 ] || { echo "error: $1 needs a password" >&2; exit 2; }
+      rotur_pass="$2"
+      shift 2
+      ;;
+    --rotur-credentials-file)
+      [ $# -ge 2 ] || { echo "error: $1 needs a file" >&2; exit 2; }
+      rotur_credentials_file="$2"
       shift 2
       ;;
     -h | --help) usage; exit 0 ;;
@@ -161,21 +186,15 @@ bump_semver() {
 }
 
 bump_all_versions() {
-  local dir config old_version new_version ext_id
+  local dir config old_version new_version
   local count=0
-  local -a updates=()
 
   echo "== bumping versions ($bump_level)"
   for dir in "${extensions[@]}"; do
     config="$(config_for "$dir")"
     old_version="$(yaml_value "$config" version)"
-    ext_id="$(yaml_value "$config" id)"
     if [ -z "$old_version" ]; then
       echo "error: missing version in $config" >&2
-      exit 1
-    fi
-    if [ -z "$ext_id" ]; then
-      echo "error: missing id in $config" >&2
       exit 1
     fi
     if ! grep -qE '^version:' "$config"; then
@@ -186,37 +205,116 @@ bump_all_versions() {
       exit 1
     fi
     sed -i -E "s|^version:[[:space:]]*.*$|version: \"${new_version}\"|" "$config"
-    updates+=("${ext_id}:${old_version}:${new_version}")
     printf '  %-18s %s -> %s\n' "$dir" "$old_version" "$new_version"
     count=$((count + 1))
   done
 
-  if [ -f index.html ] && [ "${#updates[@]}" -gt 0 ]; then
-    node -e '
-      const fs = require("fs");
-      const updates = new Map();
-      for (const arg of process.argv.slice(1)) {
-        const [id, oldVersion, newVersion] = arg.split(":");
-        if (id) updates.set(id, newVersion);
-      }
-      let html = fs.readFileSync("index.html", "utf8");
-      let updated = 0;
-      html = html.replace(/<article>[\s\S]*?<\/article>/g, (block) => {
-        for (const [id, newVersion] of updates) {
-          if (!block.includes(`/@sandisk/${id}"`)) continue;
-          let next = block.replace(/<small>v[^<]*<\/small>/, `<small>v${newVersion}</small>`);
-          next = next.replace(new RegExp(`/${id}-v[0-9A-Za-z.+-]+\\.js`, "g"), `/${id}-v${newVersion}.js`);
-          if (next !== block) updated += 1;
-          return next;
-        }
-        return block;
-      });
-      fs.writeFileSync("index.html", html);
-      console.log(`  index.html: updated ${updated} entr${updated === 1 ? "y" : "ies"}`);
-    ' "${updates[@]}"
-  fi
-
   echo "== bumped $count extension version(s)"
+}
+
+sync_site() {
+  [ -f index.html ] || return 0
+  local meta dir config name version ext_id description
+  meta="$(mktemp)"
+  tmp_files+=("$meta")
+
+  for dir in "${extensions[@]}"; do
+    config="$(config_for "$dir")"
+    name="$(yaml_value "$config" name)"
+    version="$(yaml_value "$config" version)"
+    ext_id="$(yaml_value "$config" id)"
+    description="$(yaml_value "$config" description)"
+    [ -n "$ext_id" ] || continue
+    printf '%s\t%s\t%s\t%s\t%s\n' \
+      "$dir" "$name" "$version" "$ext_id" "$description" >> "$meta"
+  done
+
+  echo "== syncing site and README"
+  META="$meta" node <<'NODE'
+    const fs = require("fs");
+    const metaPath = process.env.META;
+    const items = fs
+      .readFileSync(metaPath, "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [dir, name, version, id, description] = line.split("\t");
+        return { dir, name, version, id, description };
+      });
+
+    const esc = (value) =>
+      String(value || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    let html = fs.readFileSync("index.html", "utf8");
+    let added = 0;
+    let updated = 0;
+    for (const item of items) {
+      const articles = html.match(/<article>[\s\S]*?<\/article>/g) || [];
+      const block = articles.find((entry) => entry.includes(`/@sandisk/${item.id}"`));
+      if (block) {
+        let next = block.replace(/<small>v[^<]*<\/small>/, `<small>v${esc(item.version)}</small>`);
+        next = next.replace(
+          new RegExp(`/${item.id}-v[0-9A-Za-z.+-]+\\.js`, "g"),
+          `/${item.id}-v${esc(item.version)}.js`,
+        );
+        if (next !== block) {
+          html = html.replace(block, next);
+          updated += 1;
+        }
+        continue;
+      }
+      const card =
+        `\n        <article>\n` +
+        `          <h3>${esc(item.name)} <small>v${esc(item.version)}</small></h3>\n` +
+        `          <p>${esc(item.description)}</p>\n` +
+        `          <p>\n` +
+        `            <a href="https://marketplace.sdisk.us/@sandisk/${esc(item.id)}">Marketplace</a> ·\n` +
+        `            <a href="https://git.rotur.dev/SanDisk/marketplace-extensions/releases/download/build-latest/${esc(item.id)}-latest.js">Download</a> ·\n` +
+        `            <a href="https://github.com/mc20000-01/extensions/tree/main/${esc(item.dir)}">Source</a>\n` +
+        `          </p>\n` +
+        `        </article>`;
+      const marker = "      </div>";
+      const position = html.indexOf(marker);
+      if (position !== -1) {
+        html = html.slice(0, position) + card + "\n" + html.slice(position);
+        added += 1;
+      }
+    }
+    if (added || updated) fs.writeFileSync("index.html", html);
+    console.log(`  index.html: added ${added} card(s), updated ${updated} card(s)`);
+
+    if (fs.existsSync("README.md")) {
+      let readme = fs.readFileSync("README.md", "utf8");
+      const today = new Date().toISOString().slice(0, 10);
+      let readmeAdded = 0;
+      for (const item of items) {
+        if (readme.includes(`](${item.dir})`)) continue;
+        const desc = String(item.description || "").replace(/\|/g, "\\|");
+        const row =
+          `| [${item.name}](${item.dir}) ` +
+          `[![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/${item.id})](https://marketplace.sdisk.us/@sandisk/${item.id}) ` +
+          `| ${desc} | ${today} | ${today} |`;
+        const lines = readme.split("\n");
+        let lastTableLine = -1;
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i].startsWith("|")) lastTableLine = i;
+        }
+        if (lastTableLine !== -1) {
+          lines.splice(lastTableLine + 1, 0, row);
+          readme = lines.join("\n");
+          readmeAdded += 1;
+        }
+      }
+      if (readmeAdded) fs.writeFileSync("README.md", readme);
+      console.log(`  README.md: added ${readmeAdded} row(s)`);
+    }
+NODE
+  rm -f "$meta"
 }
 
 build_all() {
@@ -407,20 +505,52 @@ json_body() {
   ' "$@"
 }
 
+load_rotur_credentials() {
+  local line
+  if [ -z "$rotur_user" ] && [ -f "$rotur_credentials_file" ]; then
+    rotur_user="$(sed -n 's/^username=//p' "$rotur_credentials_file" | head -n1)"
+  fi
+  if [ -z "$rotur_pass" ] && [ -f "$rotur_credentials_file" ]; then
+    rotur_pass="$(sed -n 's/^password=//p' "$rotur_credentials_file" | head -n1)"
+  fi
+}
+
+save_rotur_credentials() {
+  if [ -z "$rotur_user" ] || [ -z "$rotur_pass" ]; then
+    return 0
+  fi
+  umask 077
+  printf 'username=%s\npassword=%s\n' "$rotur_user" "$rotur_pass" > "$rotur_credentials_file"
+  chmod 600 "$rotur_credentials_file" 2>/dev/null || true
+  # store for git.rotur.dev too
+  printf 'protocol=https\nhost=git.rotur.dev\nusername=%s\npassword=%s\n\n' \
+    "$rotur_user" "$rotur_pass" | git-old credential approve 2>/dev/null || true
+  echo "== saved rotur git-old credentials to $rotur_credentials_file"
+}
+
 init_rotur_auth() {
   local creds user pass
   if [ -n "${ROTUR_TOKEN:-}" ]; then
     rotur_auth=(-H "Authorization: token ${ROTUR_TOKEN}")
     return
   fi
-  creds="$(printf 'protocol=https\nhost=git.rotur.dev\n\n' | git credential fill 2>/dev/null || true)"
+  load_rotur_credentials
+  if [ -n "$rotur_user" ] && [ -n "$rotur_pass" ]; then
+    rotur_auth=(--user "$rotur_user:$rotur_pass")
+    save_rotur_credentials
+    return
+  fi
+  creds="$(printf 'protocol=https\nhost=git.rotur.dev\n\n' | git-old credential fill 2>/dev/null || true)"
   user="$(printf '%s\n' "$creds" | sed -n 's/^username=//p' | head -n1)"
   pass="$(printf '%s\n' "$creds" | sed -n 's/^password=//p' | head -n1)"
   if [ -z "$pass" ]; then
-    echo "error: set ROTUR_TOKEN or store git credentials for git.rotur.dev" >&2
+    echo "error: set ROTUR_TOKEN or store git-old credentials for git.rotur.dev" >&2
     exit 1
   fi
+  rotur_user="$user"
+  rotur_pass="$pass"
   rotur_auth=(--user "$user:$pass")
+  save_rotur_credentials
 }
 
 ensure_rotur_release() {
@@ -470,7 +600,7 @@ release_all() {
     exit 1
   fi
 
-  rotur_sha="$(git rev-parse HEAD)"
+  rotur_sha="$(git-old rev-parse HEAD)"
   init_rotur_auth
 
   ensure_rotur_release "build-$rotur_sha" "$rotur_sha" "Built from commit $rotur_sha"
@@ -480,8 +610,17 @@ release_all() {
   upload_rotur_assets "$rotur_release_id"
 }
 
+load_rotur_credentials
+if [ -n "$rotur_user" ] && [ -n "$rotur_pass" ]; then
+  save_rotur_credentials
+fi
+
 if [ "$want_vbump" -eq 1 ]; then
   bump_all_versions
+fi
+
+if [ "$want_vbump$want_build$want_publish$want_release$want_commit" != "00000" ]; then
+  sync_site
 fi
 
 if [ "$want_build" -eq 1 ] || [ "$want_publish" -eq 1 ] || [ "$want_release" -eq 1 ]; then
@@ -493,18 +632,19 @@ if [ "$want_publish" -eq 1 ]; then
 fi
 
 if [ "$want_commit" -eq 1 ]; then
-  echo "== git commit"
-  git add -A
-  if git diff --cached --quiet; then
+  echo "== git-old commit"
+  git-old add -A -- .
+  if git-old diff --cached --quiet; then
     echo "  nothing to commit"
   else
-    git commit -m "$message"
+    git-old status --short
+    git-old commit -m "$message"
   fi
 fi
 
 if [ "$want_push" -eq 1 ]; then
-  echo "== git push"
-  git push
+  echo "== git-old push"
+  git-old push
 fi
 
 if [ "$want_release" -eq 1 ]; then

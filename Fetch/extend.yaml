@@ -1,5 +1,5 @@
 name: "Fetch"
-version: "0.1.4"
+version: "0.1.5"
 description: "Fetch URLs with methods, headers, bodies, response inspection and utilities"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"

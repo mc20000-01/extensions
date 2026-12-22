@@ -1,0 +1,13 @@
+{
+  "name": "asmblocks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Custom WebAssembly functions and an unkernel Linux VM for Scratch mods",
+  "scripts": {
+    "validate": "extend validate",
+    "build": "extend build",
+    "dev": "extend dev",
+    "release": "extend publish"
+  }
+}

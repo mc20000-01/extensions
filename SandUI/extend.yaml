@@ -1,5 +1,5 @@
 name: "SandUI"
-version: "0.2.4"
+version: "0.2.5"
 description: "Stage-bound UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"

@@ -18,6 +18,7 @@ TurboWarp, PenguinMod and MistWarp extensions.
 | [Fetch](Fetch) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/fetch)](https://marketplace.sdisk.us/@sandisk/fetch) | Fetch URLs with methods, headers, bodies, response inspection and utilities. | 2026-12-07 | 2026-12-07 |
 | [Assets](Assets) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/assets)](https://marketplace.sdisk.us/@sandisk/assets) | Load, keep, replace and export sprites, costumes, sounds and whole projects. | 2026-12-07 | 2026-12-07 |
 | [Pens and Tablets](PenTablet) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/pentablet)](https://marketplace.sdisk.us/@sandisk/pentablet) | Pen and touch input from a drawing tablet through PadStation's localhost event store. | 2026-12-09 | 2026-12-09 |
+| [AsmBlocks](AsmBlocks) [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/asmblocks)](https://marketplace.sdisk.us/@sandisk/asmblocks) | Custom WebAssembly functions with variable and list passthrough, plus an unkernel Linux VM with CLI, mouse, keyboard and framebuffer blocks | 2026-12-22 | 2026-12-22 |
 
 ## Build and ship
 

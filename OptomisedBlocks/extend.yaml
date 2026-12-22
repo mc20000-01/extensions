@@ -1,5 +1,5 @@
 name: "Optimised Blocks"
-version: "0.2.4"
+version: "0.2.5"
 description: "Compiled functions, all at once, and end-of-frame blocks"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"

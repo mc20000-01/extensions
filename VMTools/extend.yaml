@@ -1,5 +1,5 @@
 name: "VM Tools"
-version: "0.1.4"
+version: "0.1.5"
 description: "VM introspection, frame capture, and cross-mod compatibility tools"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"

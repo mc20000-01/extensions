@@ -148,5 +148,12 @@ vite.config.ts.timestamp-*
 # Astro generated types
 .astro/
 
-# Turbo Repo
-.turbo
+
+# rotur git credentials (never commit)
+.rotur-credentials
+.rotur-git-credentials
+rotur-credentials*
+*credentials*
+*password*
+*.token
+*.secret

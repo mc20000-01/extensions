@@ -1,5 +1,5 @@
 name: "Advanced Timers"
-version: "0.1.5"
+version: "0.1.6"
 description: "Higher resolution timers"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"

@@ -1,0 +1,368 @@
+name: "AsmBlocks"
+version: "0.1.1"
+description: "Custom WebAssembly functions with variable and list passthrough, plus an unkernel Linux VM with CLI, mouse, keyboard and framebuffer blocks"
+author: "sandisk/mc20000 jamie@sdisk.us"
+license: "Apache-2.0"
+
+entryPoint: "src/index.js"
+outputPath: "dist/extension.js"
+
+extension:
+  id: "asmblocks"
+  name: "AsmBlocks"
+  className: "AsmBlocksExtension"
+  color1: "#915d82"
+  color2: "#7a4d6d"
+  color3: "#633d58"
+  isUnsandboxed: true
+  menus:
+    imgTypes:
+      acceptReporters: true
+      items:
+        - "png"
+        - "jpeg"
+        - "webp"
+        - "ppm"
+        - "json"
+    mouseActions:
+      acceptReporters: true
+      items:
+        - "move"
+        - "moveby"
+        - "leftclick"
+        - "rightclick"
+        - "middleclick"
+        - "leftdown"
+        - "leftup"
+        - "rightdown"
+        - "rightup"
+        - "middledown"
+        - "middleup"
+        - "wheelup"
+        - "wheeldown"
+    keyActions:
+      acceptReporters: true
+      items:
+        - "tap"
+        - "down"
+        - "up"
+    devices:
+      acceptReporters: true
+      items:
+        - "keyboard"
+        - "mouse"
+        - "tablet"
+        - "display"
+
+  menuIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+CiAgPGRlZnM+PGNsaXBQYXRoIGlkPSJyIj48cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcng9IjI4Ii8+PC9jbGlwUGF0aD48L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj4KICAgIDxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiBmaWxsPSIjOTE1ZDgyIi8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyOCwyOCkgc2NhbGUoMykiIHN0cm9rZT0iI2ZmZiIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICAgIDxwYXRoIGQ9Im04IDE2IDQgNC00IDQiLz4KICAgICAgPHBhdGggZD0iTTE0IDIwaDgiLz4KICAgICAgPHBhdGggZD0iTTQgNGgxNnYxNkg0eiIgc3Ryb2tlLW9wYWNpdHk9IjAiLz4KICAgICAgPHBhdGggZD0iTTYgNmgxMnYxMkg2eiIgc3Ryb2tlLW9wYWNpdHk9Ii41Ii8+CiAgICA8L2c+CiAgICA8cmVjdCB4PSI4MiIgeT0iODIiIHdpZHRoPSI0MiIgaGVpZ2h0PSI0MiIgcng9IjEwIiBmaWxsPSIjOTE1ZDgyIi8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg4Niw4Nikgc2NhbGUoMS40MTY2NjY3KSIgc3Ryb2tlPSIjZmZmIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICAgIDxwYXRoIGQ9Ik04IDE2aDhNMTYgMTZsLTMtM20zIDMtMyAzIi8+CiAgICAgIDxwYXRoIGQ9Ik0xNiA4SDhtMCAwIDMtM20tMyAzIDMgMyIvPgogICAgPC9nPgogIDwvZz4KPC9zdmc+"
+
+blocks:
+  - blockType: label
+    text: "WebAssembly functions"
+  - opcode: defineWasm
+    blockType: command
+    text: "define wasm [NAME] pass in vars [IN_VARS] pass out vars [OUT_VARS] pass in lists [IN_LISTS] pass out lists [OUT_LISTS]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "add"
+      IN_VARS:
+        type: string
+        defaultValue: "a, b"
+      OUT_VARS:
+        type: string
+        defaultValue: "sum"
+      IN_LISTS:
+        type: string
+        defaultValue: ""
+      OUT_LISTS:
+        type: string
+        defaultValue: ""
+  - opcode: wasmCode
+    blockType: command
+    text: "wasm code [CODE]"
+    arguments:
+      CODE:
+        type: string
+        defaultValue: "(module (func (export \"main\") (result f64) f64.const 42))"
+  - opcode: wasmCodeFrom
+    blockType: command
+    text: "wasm code from [SOURCE]"
+    arguments:
+      SOURCE:
+        type: string
+        defaultValue: "wasm code"
+  - opcode: endWasm
+    blockType: command
+    text: "end wasm"
+  - "---"
+  - opcode: callWasm
+    blockType: command
+    text: "run wasm [NAME] with vars [IN_VARS] and lists [IN_LISTS]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "add"
+      IN_VARS:
+        type: string
+        defaultValue: "1, 2"
+      IN_LISTS:
+        type: string
+        defaultValue: ""
+  - opcode: callWasmValue
+    blockType: reporter
+    text: "call wasm [NAME] with vars [IN_VARS] and lists [IN_LISTS]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "add"
+      IN_VARS:
+        type: string
+        defaultValue: "1, 2"
+      IN_LISTS:
+        type: string
+        defaultValue: ""
+  - opcode: resultVar
+    blockType: reporter
+    text: "wasm output var [VAR]"
+    arguments:
+      VAR:
+        type: string
+        defaultValue: "sum"
+  - opcode: resultList
+    blockType: reporter
+    text: "wasm output list [LIST]"
+    arguments:
+      LIST:
+        type: string
+        defaultValue: "result"
+  - opcode: resultListItem
+    blockType: reporter
+    text: "wasm output list [LIST] item [INDEX]"
+    arguments:
+      LIST:
+        type: string
+        defaultValue: "result"
+      INDEX:
+        type: number
+        defaultValue: 1
+  - opcode: resultAll
+    blockType: reporter
+    text: "wasm last result"
+  - opcode: returnValue
+    blockType: reporter
+    text: "wasm return value"
+  - opcode: lastAsmError
+    blockType: reporter
+    text: "wasm last error"
+  - "---"
+  - opcode: listWasmFunctions
+    blockType: reporter
+    text: "wasm functions"
+  - opcode: hasWasmFunction
+    blockType: boolean
+    text: "wasm function [NAME] defined?"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "add"
+  - opcode: deleteWasm
+    blockType: command
+    text: "delete wasm [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "add"
+  - opcode: clearWasmFunctions
+    blockType: command
+    text: "clear wasm functions"
+  - opcode: setWatUrl
+    blockType: command
+    text: "set wat compiler url [URL]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: "https://cdn.jsdelivr.net/npm/wabt@1.0.39/+esm"
+  - "---"
+  - blockType: label
+    text: "Linux VM"
+  - opcode: setLinuxUrl
+    blockType: command
+    text: "set linux vm url [URL]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: "https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs"
+  - opcode: bootLinux
+    blockType: command
+    text: "boot linux vm memory [MEM] MB display [W] x [H] distro [DISTRO]"
+    arguments:
+      MEM:
+        type: number
+        defaultValue: 512
+      W:
+        type: number
+        defaultValue: 640
+      H:
+        type: number
+        defaultValue: 480
+      DISTRO:
+        type: string
+        defaultValue: ""
+  - opcode: stopLinux
+    blockType: command
+    text: "stop linux vm"
+  - opcode: linuxRunning
+    blockType: boolean
+    text: "linux vm running?"
+  - opcode: linuxLastErrorBlock
+    blockType: reporter
+    text: "linux last error"
+  - opcode: startLinuxShell
+    blockType: command
+    text: "start linux shell [COLS] cols [ROWS] rows"
+    arguments:
+      COLS:
+        type: number
+        defaultValue: 80
+      ROWS:
+        type: number
+        defaultValue: 24
+  - opcode: linuxShellRunning
+    blockType: boolean
+    text: "linux shell running?"
+  - "---"
+  - blockType: label
+    text: "Linux CLI"
+  - opcode: linuxExec
+    blockType: reporter
+    text: "linux exec [CMD]"
+    arguments:
+      CMD:
+        type: string
+        defaultValue: "uname -a"
+  - opcode: linuxExecJson
+    blockType: reporter
+    text: "linux exec json [CMD]"
+    arguments:
+      CMD:
+        type: string
+        defaultValue: "echo hello"
+  - opcode: linuxLastStderrBlock
+    blockType: reporter
+    text: "linux last stderr"
+  - opcode: linuxLastExitCodeBlock
+    blockType: reporter
+    text: "linux last exit code"
+  - opcode: linuxSendTerminal
+    blockType: command
+    text: "linux send to terminal [TEXT]"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: "ls"
+  - opcode: linuxRunLine
+    blockType: command
+    text: "linux run line [TEXT]"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: "ls -la"
+  - opcode: linuxConsoleInput
+    blockType: command
+    text: "linux console input [TEXT]"
+    arguments:
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: linuxTerminalOutput
+    blockType: reporter
+    text: "linux terminal output"
+  - opcode: clearLinuxTerminal
+    blockType: command
+    text: "clear linux terminal"
+  - opcode: linuxResize
+    blockType: command
+    text: "linux resize terminal [COLS] cols [ROWS] rows"
+    arguments:
+      COLS:
+        type: number
+        defaultValue: 80
+      ROWS:
+        type: number
+        defaultValue: 24
+  - "---"
+  - blockType: label
+    text: "Linux mouse and keyboard"
+  - opcode: linuxMouse
+    blockType: command
+    text: "linux mouse [ACTION] at x [X] y [Y]"
+    arguments:
+      ACTION:
+        type: string
+        menu: mouseActions
+        defaultValue: "leftclick"
+      X:
+        type: number
+        defaultValue: 0
+      Y:
+        type: number
+        defaultValue: 0
+  - opcode: linuxKey
+    blockType: command
+    text: "linux key [ACTION] [KEY]"
+    arguments:
+      ACTION:
+        type: string
+        menu: keyActions
+        defaultValue: "tap"
+      KEY:
+        type: string
+        defaultValue: "Enter"
+  - opcode: linuxDeviceOpen
+    blockType: boolean
+    text: "linux [DEVICE] open?"
+    arguments:
+      DEVICE:
+        type: string
+        menu: devices
+        defaultValue: "mouse"
+  - opcode: linuxPointerXBlock
+    blockType: reporter
+    text: "linux pointer x"
+  - opcode: linuxPointerYBlock
+    blockType: reporter
+    text: "linux pointer y"
+  - opcode: releaseLinuxInput
+    blockType: command
+    text: "release all linux input"
+  - "---"
+  - blockType: label
+    text: "Linux image and pixels"
+  - opcode: linuxImage
+    blockType: reporter
+    text: "linux image out as [TYPE]"
+    arguments:
+      TYPE:
+        type: string
+        menu: imgTypes
+        defaultValue: "png"
+  - opcode: linuxPixel
+    blockType: reporter
+    text: "linux pixel color at x [X] y [Y]"
+    arguments:
+      X:
+        type: number
+        defaultValue: 0
+      Y:
+        type: number
+        defaultValue: 0
+  - opcode: linuxFrameWidth
+    blockType: reporter
+    text: "linux frame width"
+  - opcode: linuxFrameHeight
+    blockType: reporter
+    text: "linux frame height"
+  - opcode: linuxFrameInfo
+    blockType: reporter
+    text: "linux frame info"
