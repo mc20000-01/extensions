@@ -64,8 +64,9 @@ embedded project can use blocks from that target VM.
   loaded from the pinned Mistium/FRACTCH browser build on jsDelivr.
 - `run in [MOD] vm with vars [VARS] and lists [LISTS] { }` is a C block. It
   copies the blocks inside it into a new small project and opens it in an
-  embedded VM. Changes in the embedded VM do not sync back to the main project.
-  Do not put hat blocks inside the C block.
+  embedded VM. It waits for the block body to finish, then copies the selected
+  variables and lists back to the main project. Do not put hat blocks inside
+  the C block.
 - `embed this project in [MOD] vm at x [X] y [Y] size [W] x [H] pass vars [VARS] pass lists [LISTS]` serializes the
   current project and opens it in the chosen VM. Inline data URLs work best for
   small projects. For large projects, host the `.sb3` and use its URL.

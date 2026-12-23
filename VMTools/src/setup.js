@@ -27,6 +27,36 @@ export function setup() {
   };
 
   const currentMod = detectMod();
+  let cachedVersion = "";
+  const versionLookup = (() => {
+    try {
+      const fetchFn = Scratch.fetch || fetch;
+      return fetchFn(`${location.origin}/version.json`, { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((info) => {
+          if (info && typeof info === "object") {
+            cachedVersion = String(info.version || info.id || info.commit || "");
+          }
+        })
+        .catch(() => {});
+    } catch {
+      return Promise.resolve();
+    }
+  })();
+  const versionText = (mod = currentMod) => {
+    const id = normalizeMod(mod);
+    const direct =
+      id === currentMod
+        ? Scratch.version ||
+          vm.version ||
+          vm.runtime?.version ||
+          window.MistWarp?.version ||
+          window.TurboWarp?.version ||
+          window.PenguinMod?.version ||
+          cachedVersion
+        : "";
+    return direct ? String(direct) : "unknown";
+  };
 
   // Mod restrictions database
   const modRestrictions = {
@@ -144,7 +174,7 @@ export function setup() {
     },
 
     // VM info
-    vmVersion: () => Scratch.version || "unknown",
+    vmVersion: () => versionText(),
     targetCount: (_, util) => util.target.runtime.targets.length,
     cloneCount: (_, util) => util.target.runtime.targets.filter(t => t.isClone).length,
   };
@@ -665,6 +695,7 @@ export function setup() {
     embedded.raf = requestAnimationFrame(tick);
   };
   const removeEmbeddedFrame = () => {
+    finishEmbeddedRun("embedded vm was replaced");
     stopEmbeddedRaf();
     const frame = embedded.iframe;
     embedded.iframe = null;
@@ -685,6 +716,7 @@ export function setup() {
   };
   const stopEmbeddedVM = () => {
     embeddedBootToken++;
+    finishEmbeddedRun("embedded vm was stopped");
     removeEmbeddedFrame();
     embedded.mod = "";
     embedded.sourceKind = "";
@@ -782,7 +814,69 @@ export function setup() {
     rotationCenterX: 240,
     rotationCenterY: 180,
   });
-  const buildBlocksVMProject = (util, varsArg = "", listsArg = "") => {
+  const readLiteralInput = (block, key, source) => {
+    const input = block && block.inputs && block.inputs[key];
+    if (!Array.isArray(input)) return null;
+    const value = input[1];
+    if (typeof value === "string") {
+      const child = source[value];
+      if (!child || Array.isArray(child)) return null;
+      const fields = child.fields || {};
+      for (const fieldKey of Object.keys(fields)) {
+        const field = fields[fieldKey];
+        if (Array.isArray(field) && field.length) return String(field[0]);
+      }
+      return null;
+    }
+    if (Array.isArray(value)) {
+      if (value[0] === 10 || value[0] === 11 || value[0] === 12) {
+        return String(value[1]);
+      }
+    }
+    return null;
+  };
+  const replaceBlockWithLiteral = (block, value) => ({
+    opcode: "operator_join",
+    next: null,
+    parent: block.parent,
+    inputs: {
+      STRING1: [1, [10, ""]],
+      STRING2: [1, [10, String(value)]],
+    },
+    fields: {},
+    shadow: false,
+    topLevel: false,
+  });
+  const rewriteInnerBlocks = (collected, modArg) => {
+    const innerMod = normalizeEmbeddedMod(modArg);
+    for (const id of Object.keys(collected)) {
+      const block = collected[id];
+      if (!block || block.opcode !== "vmtools_getVMInfo") continue;
+      const info = readLiteralInput(block, "INFO_TYPE", collected);
+      if (info === "mod") {
+        collected[id] = replaceBlockWithLiteral(block, innerMod);
+      } else if (info === "version") {
+        collected[id] = replaceBlockWithLiteral(block, versionText(innerMod));
+      } else if (info === "timer") {
+        collected[id] = {
+          opcode: "sensing_timer",
+          next: null,
+          parent: block.parent,
+          inputs: {},
+          fields: {},
+          shadow: false,
+          topLevel: false,
+        };
+      }
+    }
+  };
+  const buildBlocksVMProject = (
+    util,
+    varsArg = "",
+    listsArg = "",
+    modArg = "turboWarp",
+    runId = "run",
+  ) => {
     const thread = util && util.thread;
     const cid =
       thread && typeof thread.peekStack === "function" ? thread.peekStack() : null;
@@ -835,6 +929,7 @@ export function setup() {
       if (block.next) collect(block.next);
     };
     collect(rootId);
+    rewriteInnerBlocks(collected, modArg);
     const variables = {};
     const lists = {};
     const broadcasts = {};
@@ -887,6 +982,123 @@ export function setup() {
       const prefix = String(block.opcode || "").split("_")[0];
       if (prefix && !core.includes(prefix)) extensions.add(prefix);
     }
+    extensions.add("iframe");
+    let bridgeSeq = 0;
+    const freshBlockId = (prefix) => {
+      let id = `${prefix}${bridgeSeq++}`;
+      while (blocks[id] || collected[id]) id = `${prefix}${bridgeSeq++}`;
+      return id;
+    };
+    let sequenceTail = null;
+    if (rootId && collected[rootId]) {
+      sequenceTail = rootId;
+      while (blocks[sequenceTail] && blocks[sequenceTail].next) {
+        sequenceTail = blocks[sequenceTail].next;
+      }
+    }
+    const appendBlock = (blockId) => {
+      if (sequenceTail) {
+        blocks[sequenceTail].next = blockId;
+        blocks[blockId].parent = sequenceTail;
+      } else {
+        blocks[hatId].next = blockId;
+        blocks[blockId].parent = hatId;
+      }
+      sequenceTail = blockId;
+    };
+    const makeBlock = (prefix, block) => {
+      const id = freshBlockId(prefix);
+      blocks[id] = {
+        next: null,
+        parent: null,
+        inputs: {},
+        fields: {},
+        shadow: false,
+        topLevel: false,
+        ...block,
+      };
+      return id;
+    };
+    const makeJoin = (leftInput, rightInput, parent) =>
+      makeBlock("__vm_join", {
+        opcode: "operator_join",
+        parent,
+        inputs: { STRING1: leftInput, STRING2: rightInput },
+      });
+    const makeVariableReporter = (name, id, parent) =>
+      makeBlock("__vm_var", {
+        opcode: "data_variable",
+        parent,
+        fields: { VARIABLE: [name, id] },
+      });
+    const makeListLengthReporter = (list, parent) =>
+      makeBlock("__vm_listlen", {
+        opcode: "data_lengthoflist",
+        parent,
+        fields: { LIST: [list.name, list.id] },
+      });
+    const makeSend = (parent = null) =>
+      makeBlock("__vm_send", {
+        opcode: "iframe_sendMessageParent",
+        parent,
+      });
+    const passthroughAll = runtimePassthrough();
+    const passedVars = selectPassthrough(passthroughAll.vars, parseNameList(varsArg));
+    const passedLists = selectPassthrough(passthroughAll.lists, parseNameList(listsArg));
+    for (const item of passedVars) {
+      if (!variables[item.id]) variables[item.id] = [item.name, item.value];
+      const prefix = `vmtools-run|${runId}|v|${encodeURIComponent(item.id)}|${encodeURIComponent(item.name)}|`;
+      const sendId = makeSend();
+      const joinId = makeJoin([1, [10, prefix]], [10, ""], sendId);
+      const varId = makeVariableReporter(item.name, item.id, joinId);
+      blocks[joinId].inputs.STRING2 = [3, varId, [10, ""]];
+      blocks[sendId].inputs.MESSAGE = [3, joinId, [10, ""]];
+      appendBlock(sendId);
+    }
+    for (const item of passedLists) {
+      if (!lists[item.id]) lists[item.id] = [item.name, item.value];
+      const encId = encodeURIComponent(item.id);
+      const encName = encodeURIComponent(item.name);
+      const lengthPrefix = `vmtools-run|${runId}|ll|${encId}|${encName}|`;
+      const lenSendId = makeSend();
+      const lenJoinId = makeJoin([1, [10, lengthPrefix]], [10, ""], lenSendId);
+      const lenValueId = makeListLengthReporter(item, lenJoinId);
+      blocks[lenJoinId].inputs.STRING2 = [3, lenValueId, [10, ""]];
+      blocks[lenSendId].inputs.MESSAGE = [3, lenJoinId, [10, ""]];
+      appendBlock(lenSendId);
+      const loopVarName = `__vmtools_i_${bridgeSeq}`;
+      const loopVarId = loopVarName;
+      variables[loopVarId] = [loopVarName, 0];
+      const loopId = makeBlock("__vm_loop", {
+        opcode: "control_for_each",
+        fields: { VARIABLE: [loopVarName, loopVarId] },
+      });
+      const itemPrefix = `vmtools-run|${runId}|l|${encId}|${encName}|`;
+      const sendId = makeSend(loopId);
+      const prefixJoin = makeJoin([1, [10, itemPrefix]], [10, ""], sendId);
+      const index1 = makeVariableReporter(loopVarName, loopVarId, prefixJoin);
+      blocks[prefixJoin].inputs.STRING2 = [3, index1, [10, ""]];
+      const sepJoin = makeJoin([3, prefixJoin, [10, ""]], [1, [10, "|"]], sendId);
+      const index2 = makeVariableReporter(loopVarName, loopVarId, sepJoin);
+      const itemJoin = makeJoin([3, sepJoin, [10, ""]], [10, ""], sendId);
+      const itemBlockId = makeBlock("__vm_listitem", {
+        opcode: "data_itemoflist",
+        parent: itemJoin,
+        inputs: { INDEX: [3, index2, [7, "1"]] },
+        fields: { LIST: [item.name, item.id] },
+      });
+      blocks[itemJoin].inputs.STRING2 = [3, itemBlockId, [10, ""]];
+      blocks[sendId].inputs.MESSAGE = [3, itemJoin, [10, ""]];
+      const loopLenId = makeListLengthReporter(item, loopId);
+      blocks[loopId].inputs = {
+        SUBSTACK: [2, sendId],
+        NUMBER: [3, loopLenId, [6, "10"]],
+      };
+      appendBlock(loopId);
+    }
+    const doneId = makeSend();
+    blocks[doneId].inputs.MESSAGE = [1, [10, `vmtools-run|${runId}|done`]];
+    appendBlock(doneId);
     const costume = makeBlankCostume();
     const stage = {
       isStage: true,
@@ -931,22 +1143,137 @@ export function setup() {
       targets: [stage, sprite],
       monitors: [],
       extensions: Array.from(extensions),
+      extensionURLs: { iframe: "https://extensions.turbowarp.org/iframe.js" },
       meta: { semver: "3.0.0", vm: "0.2.0", agent: "" },
     };
+    try {
+      const extUrls = vm.extensionManager?.getExtensionURLs?.() || {};
+      for (const id of extensions) {
+        if (!project.extensionURLs[id] && extUrls[id]) project.extensionURLs[id] = extUrls[id];
+      }
+    } catch {
+      // Keep the built-in iframe URL when extension URLs are not available.
+    }
     injectPassthrough(project, varsArg, listsArg);
     return projectToDataUrl(
       project,
       new Map([[`${BLANK_SVG_ID}.svg`, new TextEncoder().encode(BLANK_SVG)]]),
     );
   };
+  let embeddedRun = null;
+  const finishEmbeddedRun = (message = "") => {
+    if (!embeddedRun) return;
+    const run = embeddedRun;
+    embeddedRun = null;
+    if (run.timer) clearTimeout(run.timer);
+    if (message) embedded.lastError = message;
+    run.resolve();
+  };
+  const findRuntimeVariable = (id, name) => {
+    const wantedId = String(id ?? "");
+    const wantedName = String(name ?? "");
+    for (const target of rt.targets || []) {
+      for (const key of Object.keys((target && target.variables) || {})) {
+        const variable = target.variables[key];
+        if (!variable) continue;
+        if (String(variable.id ?? key) === wantedId) return variable;
+      }
+    }
+    if (!wantedName) return null;
+    for (const target of rt.targets || []) {
+      for (const key of Object.keys((target && target.variables) || {})) {
+        const variable = target.variables[key];
+        if (variable && String(variable.name ?? "") === wantedName) return variable;
+      }
+    }
+    return null;
+  };
+  const applyEmbeddedRun = (run) => {
+    for (const entry of run.vars.values()) {
+      const variable = findRuntimeVariable(entry.id, entry.name);
+      if (variable && variable.type !== "list") variable.value = entry.value;
+    }
+    for (const entry of run.lists.values()) {
+      const variable = findRuntimeVariable(entry.id, entry.name);
+      if (!variable) continue;
+      const length =
+        entry.length === null ? entry.items.length : Math.max(0, entry.length);
+      const values = [];
+      for (let i = 0; i < length; i++) {
+        values.push(entry.items[i] === undefined ? "" : entry.items[i]);
+      }
+      if (variable.type === "list" || Array.isArray(variable.value)) {
+        variable.value = values;
+      }
+    }
+  };
+  let embeddedRunSeq = 0;
+  const handleEmbeddedRunMessage = (raw) => {
+    if (!embeddedRun || !raw.startsWith(`vmtools-run|`)) return false;
+    const parts = raw.split("|");
+    if (parts[1] !== embeddedRun.id) return true;
+    const run = embeddedRun;
+    const kind = parts[2];
+    if (kind === "done") {
+      applyEmbeddedRun(run);
+      finishEmbeddedRun();
+      return true;
+    }
+    if (kind === "v") {
+      const id = decodeURIComponent(parts[3] || "");
+      const name = decodeURIComponent(parts[4] || "");
+      run.vars.set(id || name, { id, name, value: parts.slice(5).join("|") });
+      return true;
+    }
+    if (kind === "ll") {
+      const id = decodeURIComponent(parts[3] || "");
+      const name = decodeURIComponent(parts[4] || "");
+      const length = Math.max(0, Math.floor(Number(parts.slice(5).join("|")) || 0));
+      let entry = run.lists.get(id || name);
+      if (!entry) {
+        entry = { id, name, length, items: [] };
+        run.lists.set(id || name, entry);
+      } else {
+        entry.length = length;
+      }
+      return true;
+    }
+    if (kind === "l") {
+      const id = decodeURIComponent(parts[3] || "");
+      const name = decodeURIComponent(parts[4] || "");
+      const index = Math.max(1, Math.floor(Number(parts[5]) || 1));
+      let entry = run.lists.get(id || name);
+      if (!entry) {
+        entry = { id, name, length: null, items: [] };
+        run.lists.set(id || name, entry);
+      }
+      entry.items[index - 1] = parts.slice(6).join("|");
+      return true;
+    }
+    return true;
+  };
   const runInVM = (modArg, util, varsArg = "", listsArg = "") => {
     try {
-      const dataUrl = buildBlocksVMProject(util, varsArg, listsArg);
+      const runId = `r${++embeddedRunSeq}`;
+      const dataUrl = buildBlocksVMProject(util, varsArg, listsArg, modArg, runId);
       const x = embedded.running ? embedded.x : 0;
       const y = embedded.running ? embedded.y : 0;
       const w = embedded.running ? embedded.w : 480;
       const h = embedded.running ? embedded.h : 360;
-      return bootEmbeddedVM(modArg, dataUrl, x, y, w, h, varsArg, listsArg, "local");
+      finishEmbeddedRun("embedded vm was replaced");
+      bootEmbeddedVM(modArg, dataUrl, x, y, w, h, varsArg, listsArg, "local");
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          finishEmbeddedRun("embedded vm did not send results");
+        }, 20000);
+        embeddedRun = {
+          id: runId,
+          timer,
+          resolve,
+          vars: new Map(),
+          lists: new Map(),
+        };
+      });
     } catch (err) {
       embedded.lastError = errText(err);
       embedded.running = false;
@@ -1100,6 +1427,10 @@ export function setup() {
     const frame = embedded.iframe;
     if (!frame || !event.source || event.source !== frame.contentWindow) return;
     const data = event.data;
+    if (typeof data === "string") {
+      handleEmbeddedRunMessage(data);
+      return;
+    }
     if (!data || typeof data !== "object") return;
     switch (data.type) {
       case "mw:embed-ready":
@@ -1137,6 +1468,7 @@ export function setup() {
     vm,
     rt,
     currentMod,
+    versionText,
     modRestrictions,
     normalizeMod,
     restrictionsFor,

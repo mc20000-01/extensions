@@ -1,10 +1,10 @@
 export function getVMInfo(args) {
-  const { vm, rt, currentMod } = window.__VM_TOOLS__;
+  const { vm, rt, currentMod, versionText } = window.__VM_TOOLS__;
   const type = args.INFO_TYPE;
 
   switch (type) {
     case "version":
-      return Scratch.version || "unknown";
+      return versionText ? versionText() : Scratch.version || "unknown";
     case "mod":
       return currentMod;
     case "renderer":

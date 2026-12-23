@@ -16,7 +16,7 @@ export function bootEmbeddedVM(args) {
 }
 
 export function runInVM(args, util) {
-  window.__VM_TOOLS__.runInVM(args.MOD, util, args.VARS, args.LISTS);
+  return window.__VM_TOOLS__.runInVM(args.MOD, util, args.VARS, args.LISTS);
 }
 
 export function bootEmbeddedFractch(args) {
