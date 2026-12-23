@@ -225,9 +225,16 @@ export function setup() {
     const base = String(customBase || "").trim() || embeddedModDefaults[key];
     const url = new URL(base, "https://turbowarp.org/");
     url.searchParams.set("project_url", String(projectUrl ?? ""));
-    if (autoplay) url.searchParams.set("autoplay", "");
+    url.searchParams.delete("autoplay");
     if (key === "mistwarp") url.searchParams.set("mw_bridge", "1");
-    return url.href;
+    let href = url.href;
+    if (autoplay) {
+      const hashIndex = href.indexOf("#");
+      const body = hashIndex >= 0 ? href.slice(0, hashIndex) : href;
+      const hash = hashIndex >= 0 ? href.slice(hashIndex) : "";
+      href = `${body}${body.includes("?") ? "&" : "?"}autoplay${hash}`;
+    }
+    return href;
   };
   const bytesToBase64 = (bytes) => {
     let binary = "";
@@ -342,12 +349,264 @@ export function setup() {
     }
     throw new Error(`could not load Fractch (${errText(lastErr)})`);
   };
-  const fractchToDataUrl = async (code) => {
-    const text = String(code ?? "").trim() || "when flag {\n}\n";
+  const parseNameList = (value) => {
+    const text = String(value ?? "").trim();
+    if (!text) return null;
+    if (text.startsWith("[")) {
+      try {
+        const arr = JSON.parse(text);
+        if (Array.isArray(arr)) {
+          return arr.map((item) => String(item).trim()).filter(Boolean);
+        }
+      } catch {
+        // Not JSON: fall back to separators.
+      }
+    }
+    return text
+      .split(/[\n,|]+/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+  };
+  const listWantsNone = (names) =>
+    Boolean(
+      names &&
+        names.some((name) => {
+          const low = name.toLowerCase();
+          return low === "none" || low === "off" || low === "-";
+        }),
+    );
+  const listWantsAll = (names) =>
+    !names ||
+    names.some((name) => {
+      const low = name.toLowerCase();
+      return name === "*" || low === "all" || low === "on";
+    });
+  const runtimePassthrough = () => {
+    const vars = [];
+    const lists = [];
+    const seen = new Set();
+    const targets = [];
+    const stage = rt.getTargetForStage ? rt.getTargetForStage() : null;
+    if (stage) targets.push(stage);
+    for (const target of rt.targets || []) {
+      if (target && target !== stage) targets.push(target);
+    }
+    for (const target of targets) {
+      const map = (target && target.variables) || {};
+      for (const key of Object.keys(map)) {
+        const variable = map[key];
+        if (!variable) continue;
+        const id = String(variable.id ?? key);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const name = String(variable.name ?? id);
+        if (variable.type === "list" || Array.isArray(variable.value)) {
+          lists.push({ id, name, value: Array.from(variable.value || []) });
+        } else {
+          vars.push({ id, name, value: variable.value });
+        }
+      }
+    }
+    return { vars, lists };
+  };
+  const selectPassthrough = (items, names) => {
+    if (listWantsNone(names)) return [];
+    if (listWantsAll(names)) return items;
+    const wanted = new Set(names);
+    return items.filter((item) => wanted.has(item.name) || wanted.has(item.id));
+  };
+  const injectPassthrough = (projectJson, varsArg, listsArg) => {
+    if (!projectJson || !Array.isArray(projectJson.targets)) return projectJson;
+    const all = runtimePassthrough();
+    const vars = selectPassthrough(all.vars, parseNameList(varsArg));
+    const lists = selectPassthrough(all.lists, parseNameList(listsArg));
+    if (!vars.length && !lists.length) return projectJson;
+    const stage =
+      projectJson.targets.find((target) => target && target.isStage) ||
+      projectJson.targets[0];
+    if (!stage) return projectJson;
+    if (!stage.variables || typeof stage.variables !== "object") stage.variables = {};
+    if (!stage.lists || typeof stage.lists !== "object") stage.lists = {};
+    const used = new Set();
+    for (const target of projectJson.targets) {
+      for (const id of Object.keys((target && target.variables) || {})) used.add(id);
+      for (const id of Object.keys((target && target.lists) || {})) used.add(id);
+    }
+    let made = 0;
+    const freshId = (prefix, wanted) => {
+      if (wanted && !used.has(wanted)) {
+        used.add(wanted);
+        return wanted;
+      }
+      let id = `${prefix}${Date.now().toString(36)}${made++}`;
+      while (used.has(id)) id += "_";
+      used.add(id);
+      return id;
+    };
+    const updateEntry = (kind, item, serialized) => {
+      let matched = false;
+      for (const target of projectJson.targets) {
+        const bucket = target && target[kind];
+        if (!bucket || typeof bucket !== "object") continue;
+        for (const id of Object.keys(bucket)) {
+          if (id === item.id) {
+            bucket[id] = serialized;
+            matched = true;
+          }
+        }
+      }
+      if (!matched) {
+        for (const target of projectJson.targets) {
+          const bucket = target && target[kind];
+          if (!bucket || typeof bucket !== "object") continue;
+          for (const id of Object.keys(bucket)) {
+            const entry = bucket[id];
+            const name = Array.isArray(entry) ? entry[0] : entry && entry.name;
+            if (String(name ?? "") === item.name) {
+              bucket[id] = serialized;
+              matched = true;
+            }
+          }
+        }
+      }
+      if (!matched) {
+        const id = freshId(kind === "variables" ? "vmvar_" : "vmlist_", item.id);
+        stage[kind][id] = serialized;
+      }
+    };
+    for (const variable of vars) {
+      updateEntry("variables", variable, [variable.name, variable.value]);
+    }
+    for (const list of lists) {
+      updateEntry("lists", list, [list.name, list.value]);
+    }
+    return projectJson;
+  };
+  const entriesToDataUrl = (entries) =>
+    `data:application/zip;base64,${bytesToBase64(buildZip(Array.from(entries.entries())))}`;
+  const dataUrlToBytes = (url) => {
+    const comma = url.indexOf(",");
+    if (comma < 0) throw new Error("invalid data URL");
+    const meta = url.slice(0, comma);
+    const body = url.slice(comma + 1);
+    if (/;base64/i.test(meta)) {
+      const raw = atob(body.replace(/\s+/g, ""));
+      const out = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+      return out;
+    }
+    return new TextEncoder().encode(decodeURIComponent(body));
+  };
+  const inflateRaw = async (bytes) => {
+    const DS = window.DecompressionStream;
+    if (!DS) throw new Error("this browser cannot decompress sb3 files");
+    const stream = new Blob([bytes]).stream().pipeThrough(new DS("deflate-raw"));
+    const buffer = await new window.Response(stream).arrayBuffer();
+    return new Uint8Array(buffer);
+  };
+  const parseZip = async (bytes) => {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let eocd = -1;
+    const min = Math.max(0, bytes.length - 65557);
+    for (let i = bytes.length - 22; i >= min; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    if (eocd < 0) throw new Error("invalid sb3 archive");
+    const count = view.getUint16(eocd + 10, true);
+    const centralOffset = view.getUint32(eocd + 16, true);
+    const entries = new Map();
+    let pos = centralOffset;
+    const decoder = new TextDecoder();
+    for (let n = 0; n < count; n++) {
+      if (view.getUint32(pos, true) !== 0x02014b50) break;
+      const method = view.getUint16(pos + 10, true);
+      const compSize = view.getUint32(pos + 20, true);
+      const nameLen = view.getUint16(pos + 28, true);
+      const extraLen = view.getUint16(pos + 30, true);
+      const commentLen = view.getUint16(pos + 32, true);
+      const localOffset = view.getUint32(pos + 42, true);
+      const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+      const localNameLen = view.getUint16(localOffset + 26, true);
+      const localExtraLen = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+      const compressed = bytes.subarray(dataStart, dataStart + compSize);
+      entries.set(name, method === 0 ? compressed : await inflateRaw(compressed));
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+    return entries;
+  };
+  const fetchPassthroughProject = async (projectUrl, varsArg, listsArg) => {
+    const varsNames = parseNameList(varsArg);
+    const listsNames = parseNameList(listsArg);
+    if (listWantsNone(varsNames) && listWantsNone(listsNames)) return projectUrl;
+    try {
+      let bytes;
+      if (/^data:/i.test(projectUrl)) {
+        bytes = dataUrlToBytes(projectUrl);
+      } else {
+        const response = await Scratch.fetch(projectUrl);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        bytes = new Uint8Array(await response.arrayBuffer());
+      }
+      const isZip =
+        bytes.length >= 4 &&
+        bytes[0] === 0x50 &&
+        bytes[1] === 0x4b &&
+        bytes[2] === 0x03 &&
+        bytes[3] === 0x04;
+      if (isZip) {
+        const entries = await parseZip(bytes);
+        const projectBytes = entries.get("project.json");
+        if (!projectBytes) throw new Error("archive has no project.json");
+        const projectJson = JSON.parse(new TextDecoder().decode(projectBytes));
+        injectPassthrough(projectJson, varsArg, listsArg);
+        entries.set("project.json", new TextEncoder().encode(JSON.stringify(projectJson)));
+        return entriesToDataUrl(entries);
+      }
+      const projectJson = JSON.parse(new TextDecoder().decode(bytes));
+      if (!projectJson || !Array.isArray(projectJson.targets)) {
+        return projectUrl;
+      }
+      injectPassthrough(projectJson, varsArg, listsArg);
+      const assets = new Map();
+      let base = null;
+      try {
+        base = new URL(projectUrl, document.baseURI || location.href);
+      } catch {
+        base = null;
+      }
+      if (base) {
+        const wanted = new Set();
+        for (const target of projectJson.targets) {
+          for (const item of [...(target.costumes || []), ...(target.sounds || [])]) {
+            if (item && typeof item.md5ext === "string") wanted.add(item.md5ext);
+          }
+        }
+        for (const md5ext of wanted) {
+          try {
+            const assetUrl = new URL(md5ext, base).href;
+            const response = await Scratch.fetch(assetUrl);
+            if (response.ok) assets.set(md5ext, new Uint8Array(await response.arrayBuffer()));
+          } catch {
+            // Keep going: the VM can still try the original asset URL.
+          }
+        }
+      }
+      return projectToDataUrl(projectJson, assets);
+    } catch {
+      return projectUrl;
+    }
+  };
+  const fractchToDataUrl = async (code, varsArg, listsArg) => {
+    const text = String(code ?? "").trim() || "when flag {\\n}\\n";
     const Fractch = await loadFractch();
     const result = await Fractch.filesToProject(new Map([["Stage/main.fractch", text]]));
     const errors = (result.diagnostics || []).filter((d) => d.severity === "error");
     if (errors.length) throw new Error(errors[0].message || "fractch could not build the project");
+    injectPassthrough(result.projectJson, varsArg, listsArg);
     return projectToDataUrl(result.projectJson, result.assets || new Map());
   };
 
@@ -440,23 +699,32 @@ export function setup() {
       reader.onerror = () => reject(reader.error || new Error("could not read project data"));
       reader.readAsDataURL(blob);
     });
-  const resolveEmbeddedProject = async (sourceArg, forcedKind = "") => {
+  const resolveEmbeddedProject = async (
+    sourceArg,
+    forcedKind = "",
+    varsArg = "",
+    listsArg = "",
+  ) => {
     const text = String(sourceArg ?? "").trim();
     if (!text) {
       embedded.sourceKind = "fractch";
-      return fractchToDataUrl("when flag {\n}\n");
+      return fractchToDataUrl("when flag {\n}\n", varsArg, listsArg);
     }
-    if (forcedKind === "fractch") {
-      embedded.sourceKind = "fractch";
-      return fractchToDataUrl(text);
-    }
-    if (/^(?:https?:|data:|blob:)/i.test(text)) {
+    if (forcedKind === "local") {
       embedded.sourceKind = "url";
       return text;
     }
+    if (forcedKind === "fractch") {
+      embedded.sourceKind = "fractch";
+      return fractchToDataUrl(text, varsArg, listsArg);
+    }
+    if (/^(?:https?:|data:|blob:)/i.test(text)) {
+      embedded.sourceKind = "url";
+      return await fetchPassthroughProject(text, varsArg, listsArg);
+    }
     if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:\/.*)?$/i.test(text)) {
       embedded.sourceKind = "url";
-      return `https://${text}`;
+      return await fetchPassthroughProject(`https://${text}`, varsArg, listsArg);
     }
     if (text.startsWith("{") || text.startsWith("[")) {
       let parsed;
@@ -469,10 +737,11 @@ export function setup() {
         throw new Error("project JSON needs a targets array");
       }
       embedded.sourceKind = "json";
+      injectPassthrough(parsed, varsArg, listsArg);
       return jsonToDataUrl(parsed);
     }
     embedded.sourceKind = "fractch";
-    return fractchToDataUrl(text);
+    return fractchToDataUrl(text, varsArg, listsArg);
   };
   const createEmbeddedFrame = (embedUrl) => {
     const frame = document.createElement("iframe");
@@ -513,7 +782,7 @@ export function setup() {
     rotationCenterX: 240,
     rotationCenterY: 180,
   });
-  const buildBlocksVMProject = (util) => {
+  const buildBlocksVMProject = (util, varsArg = "", listsArg = "") => {
     const thread = util && util.thread;
     const cid =
       thread && typeof thread.peekStack === "function" ? thread.peekStack() : null;
@@ -664,19 +933,20 @@ export function setup() {
       extensions: Array.from(extensions),
       meta: { semver: "3.0.0", vm: "0.2.0", agent: "" },
     };
+    injectPassthrough(project, varsArg, listsArg);
     return projectToDataUrl(
       project,
       new Map([[`${BLANK_SVG_ID}.svg`, new TextEncoder().encode(BLANK_SVG)]]),
     );
   };
-  const runInVM = (modArg, util) => {
+  const runInVM = (modArg, util, varsArg = "", listsArg = "") => {
     try {
-      const dataUrl = buildBlocksVMProject(util);
+      const dataUrl = buildBlocksVMProject(util, varsArg, listsArg);
       const x = embedded.running ? embedded.x : 0;
       const y = embedded.running ? embedded.y : 0;
       const w = embedded.running ? embedded.w : 480;
       const h = embedded.running ? embedded.h : 360;
-      return bootEmbeddedVM(modArg, dataUrl, x, y, w, h, "url");
+      return bootEmbeddedVM(modArg, dataUrl, x, y, w, h, varsArg, listsArg, "local");
     } catch (err) {
       embedded.lastError = errText(err);
       embedded.running = false;
@@ -684,7 +954,17 @@ export function setup() {
       return Promise.resolve();
     }
   };
-  const bootEmbeddedVM = async (modArg, sourceArg, xArg, yArg, wArg, hArg, forcedKind = "") => {
+  const bootEmbeddedVM = async (
+    modArg,
+    sourceArg,
+    xArg,
+    yArg,
+    wArg,
+    hArg,
+    varsArg = "",
+    listsArg = "",
+    forcedKind = "",
+  ) => {
     const token = ++embeddedBootToken;
     removeEmbeddedFrame();
     embedded.mod = normalizeEmbeddedMod(modArg);
@@ -697,7 +977,12 @@ export function setup() {
     embedded.embedUrl = "";
     embedded.sourceKind = "";
     try {
-      const projectUrl = await resolveEmbeddedProject(sourceArg, forcedKind);
+      const projectUrl = await resolveEmbeddedProject(
+        sourceArg,
+        forcedKind,
+        varsArg,
+        listsArg,
+      );
       if (token !== embeddedBootToken) return;
       const embedUrl = buildEmbedUrl(
         embedded.mod,
@@ -714,7 +999,7 @@ export function setup() {
       embedded.lastError = errText(err);
     }
   };
-  const loadEmbeddedProject = (sourceArg) => {
+  const loadEmbeddedProject = (sourceArg, varsArg = "", listsArg = "") => {
     if (!embedded.mod) {
       embedded.lastError = "no embedded vm is open";
       return undefined;
@@ -726,9 +1011,19 @@ export function setup() {
       embedded.y,
       embedded.w,
       embedded.h,
+      varsArg,
+      listsArg,
     );
   };
-  const embedCurrentProject = async (modArg, xArg, yArg, wArg, hArg) => {
+  const embedCurrentProject = async (
+    modArg,
+    xArg,
+    yArg,
+    wArg,
+    hArg,
+    varsArg = "",
+    listsArg = "",
+  ) => {
     try {
       if (typeof vm.saveProjectSb3 !== "function") {
         throw new Error("this vm cannot save the current project");
@@ -746,7 +1041,18 @@ export function setup() {
       } else {
         throw new Error("saveProjectSb3 returned no project data");
       }
-      await bootEmbeddedVM(modArg, dataUrl, xArg, yArg, wArg, hArg, "url");
+      const source = await fetchPassthroughProject(dataUrl, varsArg, listsArg);
+      await bootEmbeddedVM(
+        modArg,
+        source,
+        xArg,
+        yArg,
+        wArg,
+        hArg,
+        varsArg,
+        listsArg,
+        "local",
+      );
     } catch (err) {
       embedded.lastError = errText(err);
       embedded.running = false;

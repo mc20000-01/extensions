@@ -10,11 +10,13 @@ export function bootEmbeddedVM(args) {
     args.Y,
     args.W,
     args.H,
+    args.VARS,
+    args.LISTS,
   );
 }
 
 export function runInVM(args, util) {
-  window.__VM_TOOLS__.runInVM(args.MOD, util);
+  window.__VM_TOOLS__.runInVM(args.MOD, util, args.VARS, args.LISTS);
 }
 
 export function bootEmbeddedFractch(args) {
@@ -25,16 +27,26 @@ export function bootEmbeddedFractch(args) {
     args.Y,
     args.W,
     args.H,
+    args.VARS,
+    args.LISTS,
     "fractch",
   );
 }
 
 export function embedThisProject(args) {
-  window.__VM_TOOLS__.embedCurrentProject(args.MOD, args.X, args.Y, args.W, args.H);
+  window.__VM_TOOLS__.embedCurrentProject(
+    args.MOD,
+    args.X,
+    args.Y,
+    args.W,
+    args.H,
+    args.VARS,
+    args.LISTS,
+  );
 }
 
 export function loadEmbeddedProject(args) {
-  window.__VM_TOOLS__.loadEmbeddedProject(args.PROJECT);
+  window.__VM_TOOLS__.loadEmbeddedProject(args.PROJECT, args.VARS, args.LISTS);
 }
 
 export function restartEmbeddedVM() {

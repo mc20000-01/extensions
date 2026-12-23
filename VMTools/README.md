@@ -2,7 +2,7 @@
 
 [![Triflare Marketplace Version, downloads and license](https://marketplace.sdisk.us/api/v1/badge/@sandisk/vmtools)](https://marketplace.sdisk.us/@sandisk/vmtools)
 
-Unsandboxed extension for VM introspection, frame capture, embedded TurboWarp, PenguinMod and MistWarp virtual stages, Fractch projects, and cross-mod compatibility.
+Unsandboxed extension for VM introspection, frame capture, embedded TurboWarp, PenguinMod and MistWarp virtual stages with autostart and variable passthrough, Fractch projects, and cross-mod compatibility.
 
 ## Features
 
@@ -55,21 +55,21 @@ Embed a real virtual stage from another mod on top of the current stage. A
 PenguinMod project can open a TurboWarp/PenguinMod/MistWarp stage, and the
 embedded project can use blocks from that target VM.
 
-- `boot [MOD] vm with project [PROJECT] at x [X] y [Y] size [W] x [H]` opens a
+- `boot [MOD] vm with project [PROJECT] at x [X] y [Y] size [W] x [H] pass vars [VARS] pass lists [LISTS]` opens a
   virtual stage. `PROJECT` accepts an https URL to an `.sb3` or `project.json`,
   raw project JSON (with a `targets` array), or Fractch text. An empty input
   opens a small blank project. Positions and sizes use Scratch stage pixels.
-- `boot [MOD] vm with fractch [CODE] at x [X] y [Y] size [W] x [H]` compiles
+- `boot [MOD] vm with fractch [CODE] at x [X] y [Y] size [W] x [H] pass vars [VARS] pass lists [LISTS]` compiles
   [Fractch](https://github.com/Mistium/FRACTCH) text and runs it. Source is
   loaded from the pinned Mistium/FRACTCH browser build on jsDelivr.
-- `run in [MOD] vm { }` is a C block. It copies the blocks inside it into a new
-  small project and opens it in an embedded VM. Variables and lists are copied
-  from the main project. Changes in the embedded VM do not sync back to the
-  main project. Do not put hat blocks inside the C block.
-- `embed this project in [MOD] vm at x [X] y [Y] size [W] x [H]` serializes the
+- `run in [MOD] vm with vars [VARS] and lists [LISTS] { }` is a C block. It
+  copies the blocks inside it into a new small project and opens it in an
+  embedded VM. Changes in the embedded VM do not sync back to the main project.
+  Do not put hat blocks inside the C block.
+- `embed this project in [MOD] vm at x [X] y [Y] size [W] x [H] pass vars [VARS] pass lists [LISTS]` serializes the
   current project and opens it in the chosen VM. Inline data URLs work best for
   small projects. For large projects, host the `.sb3` and use its URL.
-- `load project [PROJECT] into embedded vm` and `restart embedded vm` change or
+- `load project [PROJECT] into embedded vm pass vars [VARS] pass lists [LISTS]` and `restart embedded vm` change or
   replay the current embedded project.
 - `stop embedded vm`, `embedded vm running?`, `embedded vm ready?`,
   `embedded vm mod`, `embedded vm info` and `embedded vm last error` report or
@@ -79,6 +79,16 @@ embedded project can use blocks from that target VM.
 - `capture embedded vm stage` asks a MistWarp embedded VM for a stage image.
   Read it with `embedded vm stage image`. TurboWarp and PenguinMod embeds do not
   expose this bridge.
+
+Every embedded VM starts automatically with the `autoplay` switch.
+
+`VARS` and `LISTS` pass values from the main project into the embedded project
+when it starts. Leave them empty or use `all` or `*` to pass all main variables
+or lists. Use `none` to pass none. Use names separated by commas, pipes, or
+newlines, or a JSON array, to pass only those names. For `.sb3` URLs, the file
+is downloaded, updated, and loaded from a data URL. This needs CORS permission
+from the URL host. If the download fails, the project loads without passthrough.
+Changes in the embedded VM stay in the embedded VM.
 
 The overlay follows the stage when the window resizes. Supported mods are
 TurboWarp (`turbowarp.org/embed.html`), PenguinMod

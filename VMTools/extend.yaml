@@ -1,6 +1,6 @@
 name: "VM Tools"
-version: "0.1.8"
-description: "VM introspection, frame capture, embedded TurboWarp/PenguinMod/MistWarp stages, Fractch projects, and cross-mod compatibility tools"
+version: "0.1.9"
+description: "VM introspection, frame capture, embedded TurboWarp/PenguinMod/MistWarp stages with autostart and variable passthrough, Fractch projects, and cross-mod compatibility tools"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
 
@@ -176,7 +176,7 @@ blocks:
         defaultValue: ""
   - opcode: bootEmbeddedVM
     blockType: command
-    text: "boot [MOD] vm with project [PROJECT] at x [X] y [Y] size [W] x [H]"
+    text: "boot [MOD] vm with project [PROJECT] at x [X] y [Y] size [W] x [H] pass vars [VARS] pass lists [LISTS]"
     arguments:
       MOD:
         type: string
@@ -197,18 +197,30 @@ blocks:
       H:
         type: number
         defaultValue: 360
+      VARS:
+        type: string
+        defaultValue: ""
+      LISTS:
+        type: string
+        defaultValue: ""
   - opcode: runInVM
     blockType: cblock
     branchCount: 1
-    text: "run in [MOD] vm { }"
+    text: "run in [MOD] vm with vars [VARS] and lists [LISTS] { }"
     arguments:
       MOD:
         type: string
         menu: embeddedMods
         defaultValue: "turboWarp"
+      VARS:
+        type: string
+        defaultValue: ""
+      LISTS:
+        type: string
+        defaultValue: ""
   - opcode: bootEmbeddedFractch
     blockType: command
-    text: "boot [MOD] vm with fractch [CODE] at x [X] y [Y] size [W] x [H]"
+    text: "boot [MOD] vm with fractch [CODE] at x [X] y [Y] size [W] x [H] pass vars [VARS] pass lists [LISTS]"
     arguments:
       MOD:
         type: string
@@ -229,9 +241,15 @@ blocks:
       H:
         type: number
         defaultValue: 360
+      VARS:
+        type: string
+        defaultValue: ""
+      LISTS:
+        type: string
+        defaultValue: ""
   - opcode: embedThisProject
     blockType: command
-    text: "embed this project in [MOD] vm at x [X] y [Y] size [W] x [H]"
+    text: "embed this project in [MOD] vm at x [X] y [Y] size [W] x [H] pass vars [VARS] pass lists [LISTS]"
     arguments:
       MOD:
         type: string
@@ -249,11 +267,23 @@ blocks:
       H:
         type: number
         defaultValue: 360
+      VARS:
+        type: string
+        defaultValue: ""
+      LISTS:
+        type: string
+        defaultValue: ""
   - opcode: loadEmbeddedProject
     blockType: command
-    text: "load project [PROJECT] into embedded vm"
+    text: "load project [PROJECT] into embedded vm pass vars [VARS] pass lists [LISTS]"
     arguments:
       PROJECT:
+        type: string
+        defaultValue: ""
+      VARS:
+        type: string
+        defaultValue: ""
+      LISTS:
         type: string
         defaultValue: ""
   - opcode: restartEmbeddedVM
