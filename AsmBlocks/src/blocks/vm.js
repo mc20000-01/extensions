@@ -25,6 +25,154 @@ export async function bootLinux(args) {
   }
 }
 
+export async function bootLinuxWithDisk(args) {
+  linuxLastError = "";
+  try {
+    const disk = Cast.toString(args.DISK).trim();
+    if (disk) linuxDiskName = safeLinuxDiskName(disk);
+    await bootLinuxVm(
+      Cast.toNumber(args.MEM),
+      Cast.toNumber(args.W),
+      Cast.toNumber(args.H),
+      args.DISTRO,
+      disk || linuxDiskName,
+    );
+  } catch (err) {
+    linuxLastError = errText(err);
+    linuxVm = null;
+    linuxBooted = false;
+    linuxShell = null;
+    linuxShellRunning = false;
+  }
+}
+
+export function setLinuxDisk(args) {
+  linuxDiskName = safeLinuxDiskName(args.NAME);
+  linuxLastError = "";
+}
+
+export function linuxDisk() {
+  return linuxDiskName;
+}
+
+export async function linuxOpfsDisks() {
+  try {
+    const disks = await listLinuxOpfsDisks();
+    linuxLastError = "";
+    return JSON.stringify(disks);
+  } catch (err) {
+    linuxLastError = errText(err);
+    return "[]";
+  }
+}
+
+export async function linuxOpfsDiskInfo(args) {
+  try {
+    const info = await getLinuxOpfsDiskInfo(args.NAME);
+    linuxLastError = "";
+    return JSON.stringify(info);
+  } catch (err) {
+    linuxLastError = errText(err);
+    return JSON.stringify({ error: linuxLastError });
+  }
+}
+
+export async function deleteLinuxOpfsDiskBlock(args) {
+  try {
+    await deleteLinuxOpfsDisk(args.NAME);
+    linuxLastError = "";
+  } catch (err) {
+    linuxLastError = errText(err);
+  }
+}
+
+export async function linuxOpfsAvailable() {
+  try {
+    const sdk = await loadLinuxSdk();
+    if (typeof sdk.opfsBlocker === "function" && sdk.opfsBlocker()) return false;
+    if (typeof sdk.opfsAvailable === "function") return await sdk.opfsAvailable();
+    return false;
+  } catch (err) {
+    linuxLastError = errText(err);
+    return false;
+  }
+}
+
+export async function linuxOpfsStatus() {
+  try {
+    const status = await getLinuxOpfsStatus();
+    linuxLastError = "";
+    return JSON.stringify(status);
+  } catch (err) {
+    linuxLastError = errText(err);
+    return JSON.stringify({ error: linuxLastError });
+  }
+}
+
+export async function shutdownLinuxToSnapshot(args) {
+  linuxLastError = "";
+  try {
+    await saveLinuxSnapshot(args.NAME);
+  } catch (err) {
+    linuxLastError = errText(err);
+  }
+}
+
+export async function resumeLinuxFromSnapshot(args) {
+  linuxLastError = "";
+  try {
+    await restoreLinuxSnapshot(args.NAME);
+  } catch (err) {
+    linuxLastError = errText(err);
+    linuxVm = null;
+    linuxBooted = false;
+    linuxShell = null;
+    linuxShellRunning = false;
+  }
+}
+
+export async function linuxSnapshotExists(args) {
+  try {
+    const exists = await hasLinuxSnapshot(args.NAME);
+    linuxLastError = "";
+    return exists;
+  } catch (err) {
+    linuxLastError = errText(err);
+    return false;
+  }
+}
+
+export async function listLinuxSnapshotsBlock() {
+  try {
+    const snapshots = await listLinuxSnapshots();
+    linuxLastError = "";
+    return JSON.stringify(snapshots);
+  } catch (err) {
+    linuxLastError = errText(err);
+    return "[]";
+  }
+}
+
+export async function linuxSnapshotInfo(args) {
+  try {
+    const info = await getLinuxSnapshotInfo(args.NAME);
+    linuxLastError = "";
+    return JSON.stringify(info);
+  } catch (err) {
+    linuxLastError = errText(err);
+    return JSON.stringify({ error: linuxLastError });
+  }
+}
+
+export async function deleteLinuxSnapshotBlock(args) {
+  try {
+    await deleteLinuxSnapshot(args.NAME);
+    linuxLastError = "";
+  } catch (err) {
+    linuxLastError = errText(err);
+  }
+}
+
 export async function stopLinux() {
   try {
     await stopLinuxVm();

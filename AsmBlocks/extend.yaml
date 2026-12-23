@@ -1,6 +1,6 @@
 name: "AsmBlocks"
-version: "0.1.6"
-description: "Custom WebAssembly functions with variable and list passthrough, plus an unkernel Linux VM with CLI, mouse, keyboard and framebuffer blocks"
+version: "0.1.7"
+description: "Custom WebAssembly functions with variable and list passthrough, plus an unkernel Linux VM with OPFS disks, snapshots, CLI, mouse, keyboard and framebuffer blocks"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
 
@@ -212,6 +212,25 @@ blocks:
       DISTRO:
         type: string
         defaultValue: ""
+  - opcode: bootLinuxWithDisk
+    blockType: command
+    text: "boot linux vm memory [MEM] MB display [W] x [H] distro [DISTRO] opfs disk [DISK]"
+    arguments:
+      MEM:
+        type: number
+        defaultValue: 512
+      W:
+        type: number
+        defaultValue: 640
+      H:
+        type: number
+        defaultValue: 480
+      DISTRO:
+        type: string
+        defaultValue: ""
+      DISK:
+        type: string
+        defaultValue: "kwdata"
   - opcode: stopLinux
     blockType: command
     text: "stop linux vm"
@@ -369,3 +388,80 @@ blocks:
   - opcode: linuxFrameInfo
     blockType: reporter
     text: "linux frame info"
+  - "---"
+  - blockType: label
+    text: "Linux OPFS disks"
+  - opcode: setLinuxDisk
+    blockType: command
+    text: "use linux opfs disk [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "kwdata"
+  - opcode: linuxDisk
+    blockType: reporter
+    text: "linux opfs disk name"
+  - opcode: linuxOpfsDisks
+    blockType: reporter
+    text: "list linux opfs disks"
+  - opcode: linuxOpfsDiskInfo
+    blockType: reporter
+    text: "linux opfs disk [NAME] info"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "kwdata"
+  - opcode: deleteLinuxOpfsDiskBlock
+    blockType: command
+    text: "delete linux opfs disk [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "kwdata"
+  - opcode: linuxOpfsAvailable
+    blockType: boolean
+    text: "linux opfs available?"
+  - opcode: linuxOpfsStatus
+    blockType: reporter
+    text: "linux opfs status"
+  - "---"
+  - blockType: label
+    text: "Linux OPFS snapshots"
+  - opcode: shutdownLinuxToSnapshot
+    blockType: command
+    text: "shutdown linux vm and save to snapshot [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "main"
+  - opcode: resumeLinuxFromSnapshot
+    blockType: command
+    text: "resume linux vm from snapshot [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "main"
+  - opcode: linuxSnapshotExists
+    blockType: boolean
+    text: "linux snapshot [NAME] exists?"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "main"
+  - opcode: listLinuxSnapshotsBlock
+    blockType: reporter
+    text: "list linux snapshots"
+  - opcode: linuxSnapshotInfo
+    blockType: reporter
+    text: "linux snapshot [NAME] info"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "main"
+  - opcode: deleteLinuxSnapshotBlock
+    blockType: command
+    text: "delete linux snapshot [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "main"

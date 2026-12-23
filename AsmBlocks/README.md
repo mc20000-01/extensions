@@ -124,6 +124,39 @@ Use `set linux vm url [url]` to point at another copy. `linux vm running?`,
 
 Coordinates are 0-based pixels from the top-left of the Linux frame.
 
+### OPFS disks
+
+When OPFS is available, the VM boots in a dedicated worker with a persistent
+`/data` disk in the origin private file system (OPFS). Without OPFS, it falls
+back to an in-memory boot without a persistent disk.
+
+- `boot linux vm memory [512] MB display [640] x [480] distro [url] opfs disk [kwdata]`
+  boots with the named OPFS disk. `boot linux vm ...` uses the selected disk.
+- `use linux opfs disk [name]` selects the disk for the next boot. The default
+  name is `kwdata`. Only one VM can use a disk at a time.
+- `linux opfs disk name` reports the selected name.
+- `list linux opfs disks` reports a JSON array with `name`, `version`, `id`,
+  `active`, `exists`, `complete`, `bytes` and disk identity fields when available.
+- `linux opfs disk [name] info` reports one disk as JSON.
+- `delete linux opfs disk [name]` removes the disk. The next boot starts again
+  from the bundled template. Stop the VM before deleting its active disk.
+- `linux opfs available?` and `linux opfs status` report OPFS and disk state.
+
+### Save, shutdown and resume
+
+Snapshots store guest RAM, CPU, devices and detachable shell sessions in OPFS.
+The OPFS data disk is not copied; a resume needs the same disk, unwritten since
+the snapshot. Shut down with a snapshot to free real RAM, then resume later.
+
+- `shutdown linux vm and save to snapshot [main]` saves the snapshot to OPFS,
+  then stops the VM.
+- `resume linux vm from snapshot [main]` restores the snapshot and reattaches a
+  saved detachable shell, if one was open.
+- `linux snapshot [name] exists?` reports whether a snapshot exists.
+- `list linux snapshots` reports a JSON array with saved metadata and byte size.
+- `linux snapshot [name] info` reports one snapshot as JSON.
+- `delete linux snapshot [name]` removes the snapshot files.
+
 ## Build
 
     extend validate

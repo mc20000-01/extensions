@@ -47,6 +47,18 @@ export function setup() {
   let linuxPointerX = 0;
   let linuxPointerY = 0;
   let linuxCanvas = null;
+  let linuxDiskName = "kwdata";
+  let linuxDiskVersion = "v1";
+  let linuxActiveDiskBackend = "none";
+  let linuxActiveDiskName = "";
+  let linuxActiveDiskVersion = "v1";
+  let linuxUseWorker = false;
+  let linuxDistro = "";
+  let linuxMemoryMiB = 512;
+  let linuxConsoleCols = 80;
+  let linuxConsoleRows = 24;
+  let linuxStorageNotice = "";
+  let linuxLastSnapshot = "";
 
   const errText = (err) => String(err && err.message ? err.message : err);
 
@@ -549,6 +561,287 @@ export function setup() {
     throw new Error(`could not load unkernel SDK (${errText(lastErr)})`);
   };
 
+  const safeLinuxDiskName = (value) => {
+    let text = Cast.toString(value).trim();
+    if (!text) text = "kwdata";
+    text = text.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+$/, "");
+    if (!text || text === "." || text === "..") text = "kwdata";
+    return text.slice(0, 80);
+  };
+
+  const safeLinuxSnapshotName = (value) => {
+    let text = Cast.toString(value).trim();
+    if (!text) text = "main";
+    text = text.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+$/, "");
+    if (!text || text === "." || text === "..") text = "main";
+    return text.slice(0, 80);
+  };
+
+  const getOpfsRootDir = async () => {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.storage ||
+      typeof navigator.storage.getDirectory !== "function"
+    ) {
+      throw new Error("OPFS is not available in this browser");
+    }
+    try {
+      return await navigator.storage.getDirectory();
+    } catch (err) {
+      throw new Error(`browser refused OPFS (${errText(err)})`);
+    }
+  };
+
+  const getLinuxSnapshotDir = async (create) => {
+    const root = await getOpfsRootDir();
+    let base;
+    try {
+      base = await root.getDirectoryHandle("asmblocks-linux", { create: Boolean(create) });
+    } catch (err) {
+      if (!create && err && err.name === "NotFoundError") return null;
+      throw err;
+    }
+    try {
+      return await base.getDirectoryHandle("snapshots", { create: Boolean(create) });
+    } catch (err) {
+      if (!create && err && err.name === "NotFoundError") return null;
+      throw err;
+    }
+  };
+
+  const writeOpfsFile = async (dir, name, data) => {
+    const handle = await dir.getFileHandle(name, { create: true });
+    const writable = await handle.createWritable();
+    try {
+      await writable.write(data);
+      await writable.close();
+    } catch (err) {
+      try {
+        if (typeof writable.abort === "function") await writable.abort();
+      } catch {
+        // Ignore abort errors.
+      }
+      throw err;
+    }
+  };
+
+  const readOpfsFileBytes = async (dir, name) => {
+    const handle = await dir.getFileHandle(name);
+    const file = await handle.getFile();
+    return new Uint8Array(await file.arrayBuffer());
+  };
+
+  const removeOpfsFile = async (dir, name) => {
+    try {
+      await dir.removeEntry(name);
+    } catch (err) {
+      if (!err || err.name !== "NotFoundError") throw err;
+    }
+  };
+
+  const readLinuxSnapshotMeta = async (dir, name) => {
+    try {
+      const bytes = await readOpfsFileBytes(dir, `${name}.json`);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    } catch (err) {
+      if (err && (err.name === "NotFoundError" || err.name === "SyntaxError")) return null;
+      throw err;
+    }
+  };
+
+  const listLinuxOpfsDisks = async () => {
+    const root = await getOpfsRootDir();
+    let diskRoot = null;
+    try {
+      diskRoot = await root.getDirectoryHandle("kwdisk");
+    } catch (err) {
+      if (err && err.name === "NotFoundError") return [];
+      throw err;
+    }
+    const ids = [];
+    for await (const key of diskRoot.keys()) ids.push(key);
+    ids.sort();
+    let sdk = linuxSdk;
+    if (!sdk) {
+      try {
+        sdk = await loadLinuxSdk();
+      } catch {
+        sdk = null;
+      }
+    }
+    const out = [];
+    const defaultVersion = linuxDiskVersion || "v1";
+    for (const id of ids) {
+      let name = id;
+      let version = defaultVersion;
+      const suffix = `-${version}`;
+      if (id.endsWith(suffix)) {
+        name = id.slice(0, -suffix.length);
+      } else {
+        const match = id.match(/^(.*)-v(\d+)$/);
+        if (match) {
+          name = match[1];
+          version = `v${match[2]}`;
+        }
+      }
+      let info = null;
+      if (sdk && typeof sdk.dataDiskInfo === "function") {
+        try {
+          info = await sdk.dataDiskInfo({ name, version, backend: "opfs", bytes: true });
+        } catch (err) {
+          info = { error: errText(err) };
+        }
+      }
+      out.push({
+        ...(info || {}),
+        name,
+        version,
+        id,
+        active: name === linuxDiskName,
+      });
+    }
+    return out;
+  };
+
+  const getLinuxOpfsDiskInfo = async (nameArg) => {
+    const sdk = await loadLinuxSdk();
+    if (typeof sdk.dataDiskInfo !== "function") {
+      throw new Error("unkernel SDK has no dataDiskInfo export");
+    }
+    const name = safeLinuxDiskName(nameArg === undefined ? linuxDiskName : nameArg);
+    const version = linuxDiskVersion || "v1";
+    const info = await sdk.dataDiskInfo({ name, version, backend: "opfs", bytes: true });
+    return { ...info, name, version, active: name === linuxDiskName };
+  };
+
+  const deleteLinuxOpfsDisk = async (nameArg) => {
+    const sdk = await loadLinuxSdk();
+    if (typeof sdk.resetDataDisk !== "function") {
+      throw new Error("unkernel SDK has no resetDataDisk export");
+    }
+    const name = safeLinuxDiskName(nameArg === undefined ? linuxDiskName : nameArg);
+    if (linuxVm && name === linuxDiskName) {
+      throw new Error(`stop the linux vm before deleting disk "${name}"`);
+    }
+    await sdk.resetDataDisk({ name, version: linuxDiskVersion || "v1", backend: "opfs" });
+  };
+
+  const listLinuxSnapshots = async () => {
+    const dir = await getLinuxSnapshotDir(false);
+    if (!dir) return [];
+    const out = [];
+    for await (const key of dir.keys()) {
+      if (!key.endsWith(".json")) continue;
+      const base = key.slice(0, -5);
+      try {
+        const meta = await readLinuxSnapshotMeta(dir, base);
+        if (!meta) continue;
+        let bytes = 0;
+        try {
+          bytes = (await (await dir.getFileHandle(`${base}.snap`)).getFile()).size;
+        } catch {
+          continue;
+        }
+        out.push({ ...meta, name: base, bytes });
+      } catch {
+        // Skip broken metadata.
+      }
+    }
+    out.sort((a, b) => String(b.savedAt || "").localeCompare(String(a.savedAt || "")));
+    return out;
+  };
+
+  const hasLinuxSnapshot = async (nameArg) => {
+    const dir = await getLinuxSnapshotDir(false);
+    if (!dir) return false;
+    const name = safeLinuxSnapshotName(nameArg);
+    try {
+      const meta = await readLinuxSnapshotMeta(dir, name);
+      if (!meta) return false;
+      const file = await (await dir.getFileHandle(`${name}.snap`)).getFile();
+      return file.size > 0;
+    } catch {
+      return false;
+    }
+  };
+
+  const getLinuxSnapshotInfo = async (nameArg) => {
+    const dir = await getLinuxSnapshotDir(false);
+    const name = safeLinuxSnapshotName(nameArg);
+    if (!dir) throw new Error(`linux snapshot "${name}" not found`);
+    const meta = await readLinuxSnapshotMeta(dir, name);
+    if (!meta) throw new Error(`linux snapshot "${name}" not found`);
+    let bytes = 0;
+    try {
+      bytes = (await (await dir.getFileHandle(`${name}.snap`)).getFile()).size;
+    } catch {
+      throw new Error(`linux snapshot "${name}" has no data file`);
+    }
+    return { ...meta, name, bytes };
+  };
+
+  const deleteLinuxSnapshot = async (nameArg) => {
+    const dir = await getLinuxSnapshotDir(false);
+    if (!dir) return;
+    const name = safeLinuxSnapshotName(nameArg);
+    await removeOpfsFile(dir, `${name}.snap`);
+    await removeOpfsFile(dir, `${name}.json`);
+    if (linuxLastSnapshot === name) linuxLastSnapshot = "";
+  };
+
+  const getLinuxOpfsStatus = async () => {
+    let sdk = linuxSdk;
+    if (!sdk) {
+      try {
+        sdk = await loadLinuxSdk();
+      } catch {
+        sdk = null;
+      }
+    }
+    let available = false;
+    let blocker = "";
+    if (sdk && typeof sdk.opfsBlocker === "function") {
+      blocker = sdk.opfsBlocker() || "";
+      if (!blocker && typeof sdk.opfsAvailable === "function") {
+        try {
+          available = await sdk.opfsAvailable();
+        } catch {
+          available = false;
+        }
+      }
+    } else {
+      blocker = "unkernel SDK has no OPFS support";
+    }
+    if (!available && !blocker) blocker = "OPFS is not available";
+    let diskInfo = null;
+    if (available) {
+      try {
+        diskInfo = await getLinuxOpfsDiskInfo(linuxDiskName);
+      } catch (err) {
+        diskInfo = { name: linuxDiskName, error: errText(err) };
+      }
+    }
+    let snapshots = 0;
+    try {
+      snapshots = (await listLinuxSnapshots()).length;
+    } catch {
+      // Ignore snapshot list errors.
+    }
+    return {
+      available,
+      blocker,
+      selectedDisk: linuxDiskName,
+      activeDisk: linuxActiveDiskBackend === "opfs" ? linuxActiveDiskName : "",
+      diskBackend: linuxActiveDiskBackend,
+      worker: linuxUseWorker,
+      running: Boolean(linuxVm && linuxBooted),
+      notice: linuxStorageNotice,
+      snapshots,
+      lastSnapshot: linuxLastSnapshot,
+      diskInfo,
+    };
+  };
+
   const appendLinuxTerminal = (text) => {
     if (!text) return;
     linuxTerminal += text;
@@ -586,6 +879,19 @@ export function setup() {
     }
   };
 
+  const watchLinuxVmExit = (vm) => {
+    if (!vm.exited || typeof vm.exited.then !== "function") return;
+    const clear = () => {
+      if (linuxVm === vm) {
+        linuxVm = null;
+        linuxBooted = false;
+        linuxShell = null;
+        linuxShellRunning = false;
+      }
+    };
+    vm.exited.then(clear).catch(clear);
+  };
+
   const stopLinuxVm = async () => {
     const shell = linuxShell;
     linuxShell = null;
@@ -616,7 +922,7 @@ export function setup() {
     linuxPointerY = 0;
   };
 
-  const bootLinuxVm = async (memMb, width, height, distro) => {
+  const bootLinuxVm = async (memMb, width, height, distro, diskName) => {
     if (linuxVm) await stopLinuxVm();
     const sdk = await loadLinuxSdk();
     linuxDisplayWidth = clampInt(width, 64, 3840, 640);
@@ -629,8 +935,31 @@ export function setup() {
     linuxPointerX = 0;
     linuxPointerY = 0;
     linuxBooted = false;
+    const requestedDisk =
+      diskName !== undefined && diskName !== null && Cast.toString(diskName).trim()
+        ? safeLinuxDiskName(diskName)
+        : safeLinuxDiskName(linuxDiskName);
+    const memoryMiB = clampInt(memMb, 64, 4096, 512);
+    let useOpfs = false;
+    let opfsNotice = "";
+    if (typeof sdk.opfsBlocker === "function") {
+      opfsNotice = sdk.opfsBlocker() || "";
+      if (!opfsNotice && typeof Worker !== "function") {
+        opfsNotice = "Web Workers are not available";
+      }
+      if (!opfsNotice && typeof sdk.opfsAvailable === "function") {
+        try {
+          if (!(await sdk.opfsAvailable())) opfsNotice = "OPFS is not available";
+        } catch (err) {
+          opfsNotice = errText(err);
+        }
+      }
+      useOpfs = !opfsNotice;
+    } else {
+      opfsNotice = "unkernel SDK has no OPFS support";
+    }
     const options = {
-      memoryMiB: clampInt(memMb, 64, 4096, 512),
+      memoryMiB,
       display: { width: linuxDisplayWidth, height: linuxDisplayHeight },
       onOutput: (bytes) => appendLinuxTerminal(decodeTerminalBytes(bytes)),
       onDisplay: (mode) => {
@@ -650,27 +979,219 @@ export function setup() {
     ) {
       options.distro = distroText;
     }
+    if (useOpfs) {
+      options.worker = true;
+      options.disks = [
+        {
+          kind: "data",
+          template: "bundled",
+          backend: "opfs",
+          name: requestedDisk,
+          version: linuxDiskVersion || "v1",
+        },
+      ];
+    }
+    let vm;
+    try {
+      vm = await sdk.createKernel(options);
+    } catch (err) {
+      if (useOpfs) {
+        throw new Error(
+          `could not boot linux with OPFS disk "${requestedDisk}": ${errText(err)}`,
+        );
+      }
+      throw err;
+    }
+    linuxVm = vm;
+    linuxBooted = true;
+    linuxDiskName = requestedDisk;
+    linuxActiveDiskBackend = useOpfs ? "opfs" : "none";
+    linuxActiveDiskName = requestedDisk;
+    linuxActiveDiskVersion = linuxDiskVersion || "v1";
+    linuxUseWorker = useOpfs;
+    linuxDistro = options.distro || "";
+    linuxMemoryMiB = memoryMiB;
+    linuxStorageNotice = opfsNotice;
+    watchLinuxVmExit(vm);
+    return vm;
+  };
+
+  const saveLinuxSnapshot = async (nameArg) => {
+    const vm = ensureLinuxVm();
+    const sdk = await loadLinuxSdk();
+    if (typeof sdk.encodeSnapshot !== "function") {
+      throw new Error("unkernel SDK has no encodeSnapshot export");
+    }
+    if (typeof vm.snapshot !== "function") {
+      throw new Error("this linux vm does not support snapshots");
+    }
+    const name = safeLinuxSnapshotName(nameArg);
+    const dir = await getLinuxSnapshotDir(true);
+    const snapFile = `${name}.snap`;
+    const metaFile = `${name}.json`;
+    const metaBase = {
+      savedAt: new Date().toISOString(),
+      diskBackend: linuxActiveDiskBackend,
+      diskName: linuxActiveDiskName,
+      diskVersion: linuxActiveDiskVersion,
+      distro: linuxDistro,
+      memoryMiB: linuxMemoryMiB,
+      displayWidth: linuxDisplayWidth,
+      displayHeight: linuxDisplayHeight,
+      consoleCols: linuxConsoleCols,
+      consoleRows: linuxConsoleRows,
+      worker: linuxUseWorker,
+    };
+    await vm.snapshot({
+      commitTimeoutMs: 180000,
+      commit: async (snap, signal) => {
+        const bytes = sdk.encodeSnapshot(snap);
+        if (!bytes || typeof bytes.byteLength !== "number") {
+          throw new Error("could not encode linux snapshot");
+        }
+        await writeOpfsFile(dir, snapFile, bytes);
+        const meta = {
+          ...metaBase,
+          name,
+          bytes: bytes.byteLength,
+          cpus: snap.cpus || 1,
+        };
+        await writeOpfsFile(
+          dir,
+          metaFile,
+          new TextEncoder().encode(JSON.stringify(meta)),
+        );
+        if (signal && signal.aborted) {
+          await removeOpfsFile(dir, snapFile);
+          await removeOpfsFile(dir, metaFile);
+          throw new Error("linux snapshot commit aborted");
+        }
+      },
+    });
+    const shell = linuxShell;
+    linuxShell = null;
+    linuxShellRunning = false;
+    if (shell) {
+      try {
+        await shell.close();
+      } catch {
+        // Ignore.
+      }
+    }
+    if (linuxVm === vm) {
+      linuxVm = null;
+      linuxBooted = false;
+    }
+    linuxPointerX = 0;
+    linuxPointerY = 0;
+    linuxLastSnapshot = name;
+    return name;
+  };
+
+  const restoreLinuxSnapshot = async (nameArg) => {
+    if (linuxVm) await stopLinuxVm();
+    const sdk = await loadLinuxSdk();
+    if (typeof sdk.decodeSnapshot !== "function") {
+      throw new Error("unkernel SDK has no decodeSnapshot export");
+    }
+    const name = safeLinuxSnapshotName(nameArg);
+    const dir = await getLinuxSnapshotDir(false);
+    if (!dir) throw new Error(`linux snapshot "${name}" not found`);
+    let meta;
+    let bytes;
+    try {
+      meta = await readLinuxSnapshotMeta(dir, name);
+      if (!meta) throw new Error("metadata missing");
+      bytes = await readOpfsFileBytes(dir, `${name}.snap`);
+    } catch (err) {
+      throw new Error(`could not read linux snapshot "${name}" (${errText(err)})`);
+    }
+    let snap;
+    try {
+      snap = sdk.decodeSnapshot(bytes);
+    } catch (err) {
+      throw new Error(`could not decode linux snapshot "${name}" (${errText(err)})`);
+    }
+    linuxTerminal = "";
+    linuxLastError = "";
+    linuxLastStderr = "";
+    linuxLastExitCode = null;
+    linuxLastStdout = "";
+    linuxPointerX = 0;
+    linuxPointerY = 0;
+    linuxBooted = false;
+    const width = clampInt(meta.displayWidth, 64, 3840, 640);
+    const height = clampInt(meta.displayHeight, 64, 2160, 480);
+    const memoryMiB = clampInt(meta.memoryMiB, 64, 4096, 512);
+    linuxDisplayWidth = width;
+    linuxDisplayHeight = height;
+    const options = {
+      memoryMiB,
+      display: { width, height },
+      onOutput: (out) => appendLinuxTerminal(decodeTerminalBytes(out)),
+      onDisplay: (mode) => {
+        if (mode && mode.width && mode.height) {
+          linuxDisplayWidth = mode.width;
+          linuxDisplayHeight = mode.height;
+        }
+      },
+      restore: snap,
+    };
+    if (meta.distro) options.distro = meta.distro;
+    const diskBackend = meta.diskBackend === "opfs" ? "opfs" : "none";
+    if (diskBackend === "opfs") {
+      const blocker = typeof sdk.opfsBlocker === "function" ? sdk.opfsBlocker() : "unkernel SDK has no OPFS support";
+      if (blocker) throw new Error(`cannot restore on OPFS disk: ${blocker}`);
+      if (typeof Worker !== "function") throw new Error("cannot restore on OPFS disk: Web Workers are not available");
+      options.worker = true;
+      options.disks = [
+        {
+          kind: "data",
+          template: "bundled",
+          backend: "opfs",
+          name: safeLinuxDiskName(meta.diskName),
+          version: meta.diskVersion || "v1",
+        },
+      ];
+    } else if (meta.worker) {
+      options.worker = true;
+    }
+    linuxDistro = meta.distro || "";
+    linuxMemoryMiB = memoryMiB;
     const vm = await sdk.createKernel(options);
     linuxVm = vm;
     linuxBooted = true;
-    if (vm.exited && typeof vm.exited.then === "function") {
-      vm.exited
-        .then(() => {
-          if (linuxVm === vm) {
-            linuxVm = null;
-            linuxBooted = false;
-            linuxShell = null;
-            linuxShellRunning = false;
-          }
-        })
-        .catch(() => {
-          if (linuxVm === vm) {
-            linuxVm = null;
-            linuxBooted = false;
-            linuxShell = null;
-            linuxShellRunning = false;
-          }
-        });
+    linuxDiskName = diskBackend === "opfs" ? safeLinuxDiskName(meta.diskName) : linuxDiskName;
+    linuxDiskVersion = meta.diskVersion || "v1";
+    linuxActiveDiskBackend = diskBackend;
+    linuxActiveDiskName = diskBackend === "opfs" ? linuxDiskName : "";
+    linuxActiveDiskVersion = linuxDiskVersion;
+    linuxUseWorker = Boolean(options.worker);
+    linuxStorageNotice = "";
+    linuxLastSnapshot = name;
+    watchLinuxVmExit(vm);
+    if (
+      Array.isArray(snap.ttys) &&
+      snap.ttys.length > 0 &&
+      typeof vm.attach === "function"
+    ) {
+      try {
+        const shell = await vm.attach(snap.ttys[0]);
+        linuxShell = shell;
+        linuxShellRunning = true;
+        pumpShellOutput(shell);
+        if (shell.ended && typeof shell.ended.then === "function") {
+          const clearShell = () => {
+            if (linuxShell === shell) {
+              linuxShell = null;
+              linuxShellRunning = false;
+            }
+          };
+          shell.ended.then(clearShell).catch(clearShell);
+        }
+      } catch (err) {
+        linuxStorageNotice = `could not attach saved shell: ${errText(err)}`;
+      }
     }
     return vm;
   };
@@ -696,15 +1217,25 @@ export function setup() {
     }
     const c = clampInt(cols, 20, 300, 80);
     const r = clampInt(rows, 5, 120, 24);
+    linuxConsoleCols = c;
+    linuxConsoleRows = r;
     let shell;
     try {
-      shell = await vm.spawn(undefined, undefined, { cols: c, rows: r });
+      shell = await vm.spawn(undefined, undefined, {
+        cols: c,
+        rows: r,
+        detachable: true,
+      });
     } catch {
-      shell = await vm.spawn();
       try {
-        if (shell.resize) shell.resize(c, r);
+        shell = await vm.spawn(undefined, undefined, { cols: c, rows: r });
       } catch {
-        // Ignore resize errors.
+        shell = await vm.spawn();
+        try {
+          if (shell.resize) shell.resize(c, r);
+        } catch {
+          // Ignore resize errors.
+        }
       }
     }
     linuxShell = shell;
