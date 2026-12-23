@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AsmBlocks icon preview</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 24px;
+        font: 15px/1.4 system-ui, sans-serif;
+        background: #1b1b1f;
+        color: #eee;
+      }
+      header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; }
+      h1 { flex: 1 1 100%; margin: 0; font-size: 22px; font-weight: 600; }
+      button {
+        padding: 8px 14px;
+        border: 1px solid #555;
+        border-radius: 8px;
+        background: #2a2a30;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button[aria-pressed="true"] { border-color: #915d82; background: #4a3042; }
+      .stage {
+        display: grid;
+        place-items: center;
+        min-height: 70vh;
+        padding: 28px;
+        border: 1px solid #333;
+        border-radius: 16px;
+        background: #111;
+        overflow: auto;
+      }
+      .stage.light { background: #f4f4f4; }
+      .stage.checker {
+        background-color: #ddd;
+        background-image:
+          linear-gradient(45deg, #bbb 25%, transparent 25%, transparent 75%, #bbb 75%),
+          linear-gradient(45deg, #bbb 25%, transparent 25%, transparent 75%, #bbb 75%);
+        background-size: 32px 32px;
+        background-position: 0 0, 16px 16px;
+      }
+      .big {
+        width: min(100%, 900px);
+        height: auto;
+        display: block;
+        filter: drop-shadow(0 12px 32px rgb(0 0 0 / 0.35));
+      }
+      .sizes { display: flex; flex-wrap: wrap; align-items: end; gap: 22px; margin-top: 22px; }
+      .sizes figure { margin: 0; text-align: center; }
+      .sizes img { display: block; margin: 0 auto 6px; }
+      .sizes figcaption { color: #aaa; font-size: 12px; }
+      .ascii-wrap { margin-top: 22px; }
+      .ascii-wrap h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+      pre.ascii {
+        margin: 0;
+        padding: 16px;
+        border: 1px solid #333;
+        border-radius: 12px;
+        background: #111;
+        color: #eee;
+        font: 8px/8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        overflow: auto;
+        white-space: pre;
+      }
+      .meta { margin-top: 18px; color: #aaa; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>AsmBlocks icon preview</h1>
+      <button id="dark" aria-pressed="true">Dark</button>
+      <button id="light">Light</button>
+      <button id="checker">Checker</button>
+      <button id="refresh">Refresh</button>
+    </header>
+
+    <div id="stage" class="stage">
+      <img id="big" class="big" alt="AsmBlocks icon" />
+    </div>
+
+    <div class="sizes" id="sizes"></div>
+    <div class="ascii-wrap">
+      <h2>ASCII render</h2>
+      <pre class="ascii" id="ascii">Loading...</pre>
+    </div>
+    <p class="meta">Source: AsmBlocks/icon.svg. Open this page through a local web server.</p>
+
+    <script>
+      const svg = "../AsmBlocks/icon.svg";
+      const stage = document.getElementById("stage");
+      const big = document.getElementById("big");
+      const sizes = document.getElementById("sizes");
+      const ascii = document.getElementById("ascii");
+      const stamp = () => Date.now();
+      let version = stamp();
+
+      function renderAscii(src) {
+        const image = new Image();
+        image.onload = () => {
+          const cols = 144;
+          const rows = 72;
+          const canvas = document.createElement("canvas");
+          canvas.width = cols;
+          canvas.height = rows * 2;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          ctx.fillStyle = "#1b1b1f";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const data = ctx.getImageData(0, 0, cols, rows * 2).data;
+          const ramp = " .:-=+*#%@";
+          const lines = [];
+          for (let y = 0; y < rows; y++) {
+            let line = "";
+            for (let x = 0; x < cols; x++) {
+              let sum = 0;
+              for (let dy = 0; dy < 2; dy++) {
+                const i = ((y * 2 + dy) * cols + x) * 4;
+                const r = data[i];
+                const g = data[i + 1];
+                const b = data[i + 2];
+                sum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+              }
+              const value = sum / 2;
+              line += ramp[Math.min(ramp.length - 1, Math.floor((value / 255) * ramp.length))];
+            }
+            lines.push(line.replace(/\s+$/, ""));
+          }
+          ascii.textContent = lines.join("\n");
+        };
+        image.onerror = () => {
+          ascii.textContent = "Could not load the icon for ASCII rendering.";
+        };
+        image.src = src;
+      }
+
+      function render() {
+        const src = svg + "?v=" + version;
+        big.src = src;
+        ascii.textContent = "Loading...";
+        renderAscii(src);
+        sizes.innerHTML = "";
+        for (const size of [128, 64, 32]) {
+          const figure = document.createElement("figure");
+          const img = document.createElement("img");
+          img.src = src;
+          img.width = size;
+          img.height = size;
+          img.alt = "AsmBlocks icon at " + size + " pixels";
+          const caption = document.createElement("figcaption");
+          caption.textContent = size + " px";
+          figure.append(img, caption);
+          sizes.append(figure);
+        }
+      }
+
+      function setStage(className, activeId) {
+        stage.className = "stage" + (className ? " " + className : "");
+        for (const id of ["dark", "light", "checker"]) {
+          document.getElementById(id).setAttribute("aria-pressed", String(id === activeId));
+        }
+      }
+
+      document.getElementById("dark").onclick = () => setStage("", "dark");
+      document.getElementById("light").onclick = () => setStage("light", "light");
+      document.getElementById("checker").onclick = () => setStage("checker", "checker");
+      document.getElementById("refresh").onclick = () => {
+        version = stamp();
+        render();
+      };
+
+      render();
+    </script>
+  </body>
+</html>

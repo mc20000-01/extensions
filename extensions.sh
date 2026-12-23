@@ -294,7 +294,7 @@ sync_site() {
         let next = block.replace(/<small>v[^<]*<\/small>/, `<small>v${esc(item.version)}</small>`);
         next = next.replace(
           new RegExp(`/${item.id}-v[0-9A-Za-z.+-]+\\.js`, "g"),
-          `/${item.id}-v${esc(item.version)}.js`,
+          `/${item.id}-latest.js`,
         );
         if (next !== block) {
           html = html.replace(block, next);
@@ -308,7 +308,7 @@ sync_site() {
         `          <p>${esc(item.description)}</p>\n` +
         `          <p>\n` +
         `            <a href="https://marketplace.sdisk.us/@sandisk/${esc(item.id)}">Marketplace</a> ·\n` +
-        `            <a href="https://git.rotur.dev/SanDisk/marketplace-extensions/releases/download/build-latest/${esc(item.id)}-latest.js">Download</a> ·\n` +
+        `            <a href="https://marketplace.sdisk.us/api/v1/@sandisk/${esc(item.id)}/versions/latest/download">Download</a> ·\n` +
         `            <a href="https://github.com/mc20000-01/extensions/tree/main/${esc(item.dir)}">Source</a>\n` +
         `          </p>\n` +
         `        </article>`;

@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <defs><clipPath id="r"><rect width="128" height="128" rx="28"/></clipPath></defs>
   <g clip-path="url(#r)">
-    <rect width="128" height="128" fill="#2563EB"/>
-    <g transform="translate(28,28) scale(3)" stroke="#fff" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
+    <rect width="128" height="128" fill="#0EA5E9"/>
+    <g transform="translate(28,28) scale(3)" stroke="#111111" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" />
   <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
-  <path d="M2 12h20" /></g><rect x="82" y="82" width="42" height="42" rx="10" fill="#2563EB" /><g transform="translate(86,86) scale(1.4166666666666667)" stroke="#fff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17" />
+  <path d="M2 12h20" /></g><rect x="82" y="82" width="42" height="42" rx="10" fill="#0EA5E9" /><g transform="translate(86,86) scale(1.4166666666666667)" stroke="#111111" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 7 7 17" />
   <path d="M17 17H7V7" /></g>
   </g>
 </svg>

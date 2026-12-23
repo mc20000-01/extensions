@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <defs><clipPath id="r"><rect width="128" height="128" rx="28"/></clipPath></defs>
   <g clip-path="url(#r)">
-    <rect width="128" height="128" fill="#14B8A6"/>
-    <g transform="translate(28,28) scale(3)" stroke="#fff" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1" />
+    <rect width="128" height="128" fill="#7C3AED"/>
+    <g transform="translate(28,28) scale(3)" stroke="#ffffff" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1" />
   <rect width="7" height="5" x="14" y="3" rx="1" />
   <rect width="7" height="9" x="14" y="12" rx="1" />
-  <rect width="7" height="5" x="3" y="16" rx="1" /></g><rect x="82" y="82" width="42" height="42" rx="10" fill="#14B8A6" /><g transform="translate(86,86) scale(1.4166666666666667)" stroke="#fff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3" />
+  <rect width="7" height="5" x="3" y="16" rx="1" /></g><rect x="82" y="82" width="42" height="42" rx="10" fill="#7C3AED" /><g transform="translate(86,86) scale(1.4166666666666667)" stroke="#ffffff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3" />
   <path d="M12 19H3" />
   <path d="M14 3v4" />
   <path d="M16 17v4" />
