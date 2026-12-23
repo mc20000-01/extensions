@@ -14,7 +14,32 @@ import { compileToMod } from "./blocks/compileToMod.js";
 import { checkModSupport } from "./blocks/checkModSupport.js";
 import { getModRestrictions } from "./blocks/getModRestrictions.js";
 import { adaptForMod } from "./blocks/adaptForMod.js";
-import { vmInfoTypes, vmMods, captureModes, exportFormats, fractureTargets, modFeatures } from "./methods.js";
+import {
+  setEmbeddedUrl,
+  bootEmbeddedVM,
+  runInVM,
+  bootEmbeddedFractch,
+  embedThisProject,
+  loadEmbeddedProject,
+  restartEmbeddedVM,
+  stopEmbeddedVM,
+  embeddedVMRunning,
+  embeddedVMReady,
+  embeddedVMMod,
+  embeddedVMInfo,
+  embeddedVMLastError,
+  requestEmbeddedCapture,
+  embeddedStageImage,
+} from "./blocks/embedded.js";
+import {
+  vmInfoTypes,
+  vmMods,
+  embeddedMods,
+  captureModes,
+  exportFormats,
+  fractureTargets,
+  modFeatures,
+} from "./methods.js";
 
 export { setup } from "./setup.js";
 
@@ -35,11 +60,27 @@ export const blocks = {
   checkModSupport,
   getModRestrictions,
   adaptForMod,
+  setEmbeddedUrl,
+  bootEmbeddedVM,
+  runInVM,
+  bootEmbeddedFractch,
+  embedThisProject,
+  loadEmbeddedProject,
+  restartEmbeddedVM,
+  stopEmbeddedVM,
+  embeddedVMRunning,
+  embeddedVMReady,
+  embeddedVMMod,
+  embeddedVMInfo,
+  embeddedVMLastError,
+  requestEmbeddedCapture,
+  embeddedStageImage,
 };
 
 export const methods = {
   vmInfoTypes,
   vmMods,
+  embeddedMods,
   captureModes,
   exportFormats,
   fractureTargets,

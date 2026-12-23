@@ -14,11 +14,15 @@ export function setup() {
   // Mod detection
   const detectMod = () => {
     const ua = navigator.userAgent.toLowerCase();
-    if (window.TurboWarp || ua.includes("turbowarp")) return "turbowarp";
-    if (window.PenguinMod || ua.includes("penguinmod")) return "penguinmod";
-    if (window.MetaWarp || ua.includes("metawarp")) return "metawarp";
-    if (window.Phosphor || ua.includes("phosphor")) return "phosphor";
-    if (window.Forkphorus || ua.includes("forkphorus")) return "forkphorus";
+    const host = (location.hostname || "").toLowerCase();
+    if (host.includes("mistwarp") || host.includes("mistium") || window.MistWarp) return "mistwarp";
+    if (host.includes("penguinmod") || window.PenguinMod) return "penguinmod";
+    if (host.includes("turbowarp") || window.TurboWarp) return "turbowarp";
+    if (host.includes("metawarp") || window.MetaWarp || ua.includes("metawarp")) return "metawarp";
+    if (host.includes("phosphor") || window.Phosphor || ua.includes("phosphor")) return "phosphor";
+    if (host.includes("forkphorus") || window.Forkphorus || ua.includes("forkphorus")) return "forkphorus";
+    if (ua.includes("turbowarp")) return "turbowarp";
+    if (ua.includes("penguinmod")) return "penguinmod";
     return "scratch3";
   };
 
@@ -27,6 +31,16 @@ export function setup() {
   // Mod restrictions database
   const modRestrictions = {
     turbowarp: {
+      customDropdowns: true,
+      dynamicMenus: true,
+      unsandboxed: true,
+      compiler: true,
+      webGL: true,
+      extensions: true,
+      maxClones: 300000,
+      maxLists: 200000,
+    },
+    mistwarp: {
       customDropdowns: true,
       dynamicMenus: true,
       unsandboxed: true,
@@ -158,10 +172,12 @@ export function setup() {
     const key = String(mod ?? "")
       .trim()
       .toLowerCase()
-      .replace(/[\s_-]/g, "")
-      .replace("mod", "");
+      .replace(/[\s_-]/g, "");
     if (key === "scratch" || key === "scratch3" || key === "scratch30") return "scratch3";
-    return key;
+    if (key === "penguinmod" || key === "penguin" || key === "pm") return "penguinmod";
+    if (key === "mistwarp" || key === "mistium" || key === "mw") return "mistwarp";
+    if (key === "turbowarp" || key === "tw") return "turbowarp";
+    return key.replace(/mod$/, "");
   };
 
   const restrictionsFor = (mod) =>
@@ -187,6 +203,629 @@ export function setup() {
   const toReportValue = (value) =>
     value !== null && typeof value === "object" ? JSON.stringify(value) : value;
 
+  // Embedded VM (iframe based virtual stage)
+  const embeddedModDefaults = {
+    turbowarp: "https://turbowarp.org/embed.html",
+    penguinmod: "https://studio.penguinmod.com/embed.html",
+    mistwarp: "https://warp.mistium.com/embed.html",
+  };
+  const errText = (err) => String(err && err.message ? err.message : err);
+  const normalizeEmbeddedMod = (mod) => {
+    const key = String(mod ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]/g, "");
+    if (key === "turbowarp" || key === "tw") return "turbowarp";
+    if (key === "penguinmod" || key === "penguin" || key === "pm") return "penguinmod";
+    if (key === "mistwarp" || key === "mistium" || key === "mw") return "mistwarp";
+    return "turbowarp";
+  };
+  const buildEmbedUrl = (mod, projectUrl, customBase = "", autoplay = true) => {
+    const key = normalizeEmbeddedMod(mod);
+    const base = String(customBase || "").trim() || embeddedModDefaults[key];
+    const url = new URL(base, "https://turbowarp.org/");
+    url.searchParams.set("project_url", String(projectUrl ?? ""));
+    if (autoplay) url.searchParams.set("autoplay", "");
+    if (key === "mistwarp") url.searchParams.set("mw_bridge", "1");
+    return url.href;
+  };
+  const bytesToBase64 = (bytes) => {
+    let binary = "";
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+  };
+  const textToDataUrl = (text, mime = "application/json") =>
+    `data:${mime};base64,${bytesToBase64(new TextEncoder().encode(String(text)))}`;
+  const jsonToDataUrl = (projectJson) =>
+    textToDataUrl(JSON.stringify(projectJson), "application/json");
+  const CRC_TABLE = (() => {
+    const table = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      table[n] = c >>> 0;
+    }
+    return table;
+  })();
+  const crc32 = (bytes) => {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const buildZip = (entries) => {
+    const encoder = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    for (const [name, value] of entries) {
+      const nameBytes = encoder.encode(name);
+      const data = value instanceof Uint8Array ? value : new Uint8Array(value);
+      const crc = crc32(data);
+      const local = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, data.length, true);
+      lv.setUint32(22, data.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      local.set(nameBytes, 30);
+      localParts.push(local, data);
+      const central = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(central.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint32(42, offset, true);
+      central.set(nameBytes, 46);
+      centralParts.push(central);
+      offset += local.length + data.length;
+    }
+    const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, entries.length, true);
+    ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+    const out = new Uint8Array(offset + centralSize + eocd.length);
+    let pos = 0;
+    for (const part of localParts) {
+      out.set(part, pos);
+      pos += part.length;
+    }
+    for (const part of centralParts) {
+      out.set(part, pos);
+      pos += part.length;
+    }
+    out.set(eocd, pos);
+    return out;
+  };
+  const projectToDataUrl = (projectJson, assets = new Map()) => {
+    const entries = [
+      ["project.json", new TextEncoder().encode(JSON.stringify(projectJson))],
+    ];
+    for (const [name, data] of assets) {
+      entries.push([name, data instanceof Uint8Array ? data : new Uint8Array(data)]);
+    }
+    return `data:application/zip;base64,${bytesToBase64(buildZip(entries))}`;
+  };
+  let fractchModule = null;
+  const loadFractch = async () => {
+    if (fractchModule) return fractchModule;
+    const urls = [
+      "https://cdn.jsdelivr.net/gh/Mistium/FRACTCH@61f0fc08e275bc7bd068ef81a6756dac13e25fd3/src/browser.js",
+      "https://cdn.jsdelivr.net/gh/Mistium/FRACTCH@main/src/browser.js",
+      "https://raw.githack.com/Mistium/FRACTCH/main/src/browser.js",
+    ];
+    let lastErr = null;
+    for (const url of urls) {
+      try {
+        const mod = await import(url);
+        if (mod && typeof mod.filesToProject === "function") {
+          fractchModule = mod;
+          return mod;
+        }
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw new Error(`could not load Fractch (${errText(lastErr)})`);
+  };
+  const fractchToDataUrl = async (code) => {
+    const text = String(code ?? "").trim() || "when flag {\n}\n";
+    const Fractch = await loadFractch();
+    const result = await Fractch.filesToProject(new Map([["Stage/main.fractch", text]]));
+    const errors = (result.diagnostics || []).filter((d) => d.severity === "error");
+    if (errors.length) throw new Error(errors[0].message || "fractch could not build the project");
+    return projectToDataUrl(result.projectJson, result.assets || new Map());
+  };
+
+  let customEmbedUrl = "";
+  let embeddedBootToken = 0;
+  const embedded = {
+    iframe: null,
+    raf: 0,
+    mod: "",
+    sourceKind: "",
+    projectUrl: "",
+    embedUrl: "",
+    x: 0,
+    y: 0,
+    w: 480,
+    h: 360,
+    running: false,
+    ready: false,
+    lastError: "",
+    lastCapture: "",
+    metadata: null,
+    stageWidth: 480,
+    stageHeight: 360,
+  };
+  const numberOr = (value, fallback) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const updateEmbeddedLayout = () => {
+    const frame = embedded.iframe;
+    if (!frame) return;
+    const canvas = vm.renderer?.canvas || document.querySelector("canvas");
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const sw = numberOr(rt.stageWidth, numberOr(canvas.width, 480)) || 480;
+    const sh = numberOr(rt.stageHeight, numberOr(canvas.height, 360)) || 360;
+    const left = rect.left + (embedded.x * rect.width) / sw;
+    const top = rect.top + (embedded.y * rect.height) / sh;
+    frame.style.left = `${left}px`;
+    frame.style.top = `${top}px`;
+    frame.style.width = `${Math.max(1, (embedded.w * rect.width) / sw)}px`;
+    frame.style.height = `${Math.max(1, (embedded.h * rect.height) / sh)}px`;
+  };
+  const stopEmbeddedRaf = () => {
+    if (embedded.raf) cancelAnimationFrame(embedded.raf);
+    embedded.raf = 0;
+  };
+  const startEmbeddedRaf = () => {
+    stopEmbeddedRaf();
+    const tick = () => {
+      if (!embedded.iframe) return;
+      updateEmbeddedLayout();
+      embedded.raf = requestAnimationFrame(tick);
+    };
+    embedded.raf = requestAnimationFrame(tick);
+  };
+  const removeEmbeddedFrame = () => {
+    stopEmbeddedRaf();
+    const frame = embedded.iframe;
+    embedded.iframe = null;
+    if (frame) {
+      try {
+        frame.src = "about:blank";
+      } catch {
+        // Ignore cleanup errors.
+      }
+      frame.remove();
+    }
+    embedded.running = false;
+    embedded.ready = false;
+    embedded.lastCapture = "";
+    embedded.metadata = null;
+    embedded.stageWidth = 480;
+    embedded.stageHeight = 360;
+  };
+  const stopEmbeddedVM = () => {
+    embeddedBootToken++;
+    removeEmbeddedFrame();
+    embedded.mod = "";
+    embedded.sourceKind = "";
+    embedded.projectUrl = "";
+    embedded.embedUrl = "";
+    embedded.lastError = "";
+  };
+  const blobToDataUrl = (blob) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(reader.error || new Error("could not read project data"));
+      reader.readAsDataURL(blob);
+    });
+  const resolveEmbeddedProject = async (sourceArg, forcedKind = "") => {
+    const text = String(sourceArg ?? "").trim();
+    if (!text) {
+      embedded.sourceKind = "fractch";
+      return fractchToDataUrl("when flag {\n}\n");
+    }
+    if (forcedKind === "fractch") {
+      embedded.sourceKind = "fractch";
+      return fractchToDataUrl(text);
+    }
+    if (/^(?:https?:|data:|blob:)/i.test(text)) {
+      embedded.sourceKind = "url";
+      return text;
+    }
+    if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:\/.*)?$/i.test(text)) {
+      embedded.sourceKind = "url";
+      return `https://${text}`;
+    }
+    if (text.startsWith("{") || text.startsWith("[")) {
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch (err) {
+        throw new Error(`invalid project JSON: ${errText(err)}`);
+      }
+      if (!parsed || !Array.isArray(parsed.targets)) {
+        throw new Error("project JSON needs a targets array");
+      }
+      embedded.sourceKind = "json";
+      return jsonToDataUrl(parsed);
+    }
+    embedded.sourceKind = "fractch";
+    return fractchToDataUrl(text);
+  };
+  const createEmbeddedFrame = (embedUrl) => {
+    const frame = document.createElement("iframe");
+    frame.allow = "autoplay; fullscreen; gamepad; camera; microphone";
+    frame.allowFullscreen = true;
+    frame.setAttribute("scrolling", "no");
+    frame.setAttribute("title", "Embedded VM");
+    frame.style.cssText =
+      "position:fixed;border:0;background:#000;z-index:2147483000;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.45);";
+    frame.addEventListener("load", () => {
+      if (embedded.iframe !== frame) return;
+      embedded.ready = true;
+      embedded.lastError = "";
+      updateEmbeddedLayout();
+    });
+    frame.addEventListener("error", () => {
+      if (embedded.iframe !== frame) return;
+      embedded.lastError = "could not load embedded vm";
+    });
+    (document.body || document.documentElement).appendChild(frame);
+    embedded.iframe = frame;
+    embedded.embedUrl = embedUrl;
+    embedded.running = true;
+    frame.src = embedUrl;
+    updateEmbeddedLayout();
+    startEmbeddedRaf();
+  };
+  const BLANK_SVG_NS = "http" + "://www.w3.org/2000/svg";
+  const BLANK_SVG =
+    `<svg xmlns="${BLANK_SVG_NS}" width="480" height="360"><rect width="100%" height="100%" fill="white"/></svg>`;
+  const BLANK_SVG_ID = "c3d7ff782edb43ba0e0a79849362613c";
+  const makeBlankCostume = () => ({
+    assetId: BLANK_SVG_ID,
+    name: "blank",
+    bitmapResolution: 1,
+    md5ext: `${BLANK_SVG_ID}.svg`,
+    dataFormat: "svg",
+    rotationCenterX: 240,
+    rotationCenterY: 180,
+  });
+  const buildBlocksVMProject = (util) => {
+    const thread = util && util.thread;
+    const cid =
+      thread && typeof thread.peekStack === "function" ? thread.peekStack() : null;
+    if (!cid) throw new Error("could not read the block body");
+    if (typeof vm.toJSON !== "function") {
+      throw new Error("this vm cannot serialize the project");
+    }
+    const template = JSON.parse(vm.toJSON());
+    const target = util.target;
+    const targetName =
+      target && target.isStage
+        ? "Stage"
+        : target &&
+          (typeof target.getName === "function"
+            ? target.getName()
+            : target.sprite && target.sprite.name);
+    const targetJson = (template.targets || []).find(
+      (t) =>
+        t &&
+        Boolean(t.isStage) === Boolean(target && target.isStage) &&
+        (t.isStage || t.name === targetName),
+    );
+    if (!targetJson || !targetJson.blocks) {
+      throw new Error("could not find the current target in the project");
+    }
+    const cblock = targetJson.blocks[cid];
+    if (!cblock || Array.isArray(cblock)) {
+      throw new Error("could not read the c block");
+    }
+    const sub = cblock.inputs && cblock.inputs.SUBSTACK;
+    let rootId = Array.isArray(sub) ? sub[1] : sub && sub.block;
+    if (typeof rootId !== "string") rootId = null;
+    const collected = {};
+    const srcBlocks = targetJson.blocks;
+    const collect = (id) => {
+      if (!id || collected[id] || !srcBlocks[id] || Array.isArray(srcBlocks[id])) {
+        return;
+      }
+      const block = JSON.parse(JSON.stringify(srcBlocks[id]));
+      collected[id] = block;
+      const inputs = block.inputs || {};
+      for (const key in inputs) {
+        const input = inputs[key];
+        if (!Array.isArray(input)) continue;
+        for (let i = 1; i < input.length; i++) {
+          const value = input[i];
+          if (typeof value === "string" && srcBlocks[value]) collect(value);
+        }
+      }
+      if (block.next) collect(block.next);
+    };
+    collect(rootId);
+    const variables = {};
+    const lists = {};
+    const broadcasts = {};
+    for (const t of template.targets || []) {
+      Object.assign(variables, t.variables || {});
+      Object.assign(lists, t.lists || {});
+      Object.assign(broadcasts, t.broadcasts || {});
+    }
+    let hatId = "__vm_flag";
+    while (srcBlocks[hatId] || collected[hatId]) hatId += "_";
+    for (const id in collected) {
+      const block = collected[id];
+      block.parent = block.parent === cid ? hatId : block.parent;
+      block.topLevel = false;
+    }
+    const blocks = {
+      [hatId]: {
+        opcode: "event_whenflagclicked",
+        next: null,
+        parent: null,
+        inputs: {},
+        fields: {},
+        shadow: false,
+        topLevel: true,
+        x: 0,
+        y: 0,
+      },
+    };
+    if (rootId && collected[rootId]) {
+      collected[rootId].parent = hatId;
+      blocks[hatId].next = rootId;
+    }
+    for (const id in collected) blocks[id] = collected[id];
+    const core = [
+      "argument",
+      "colour",
+      "control",
+      "data",
+      "event",
+      "looks",
+      "math",
+      "motion",
+      "operator",
+      "procedures",
+      "sensing",
+      "sound",
+    ];
+    const extensions = new Set();
+    for (const block of Object.values(collected)) {
+      const prefix = String(block.opcode || "").split("_")[0];
+      if (prefix && !core.includes(prefix)) extensions.add(prefix);
+    }
+    const costume = makeBlankCostume();
+    const stage = {
+      isStage: true,
+      name: "Stage",
+      variables,
+      lists,
+      broadcasts,
+      blocks: {},
+      comments: {},
+      currentCostume: 0,
+      costumes: [costume],
+      sounds: [],
+      volume: 100,
+      layerOrder: 0,
+      tempo: 60,
+      videoTransparency: 50,
+      videoState: "on",
+      textToSpeechLanguage: null,
+    };
+    const sprite = {
+      isStage: false,
+      name: "VM",
+      variables: {},
+      lists: {},
+      broadcasts: {},
+      blocks,
+      comments: {},
+      currentCostume: 0,
+      costumes: [costume],
+      sounds: [],
+      volume: 100,
+      layerOrder: 1,
+      visible: true,
+      x: 0,
+      y: 0,
+      size: 100,
+      direction: 90,
+      draggable: false,
+      rotationStyle: "all around",
+    };
+    const project = {
+      targets: [stage, sprite],
+      monitors: [],
+      extensions: Array.from(extensions),
+      meta: { semver: "3.0.0", vm: "0.2.0", agent: "" },
+    };
+    return projectToDataUrl(
+      project,
+      new Map([[`${BLANK_SVG_ID}.svg`, new TextEncoder().encode(BLANK_SVG)]]),
+    );
+  };
+  const runInVM = (modArg, util) => {
+    try {
+      const dataUrl = buildBlocksVMProject(util);
+      const x = embedded.running ? embedded.x : 0;
+      const y = embedded.running ? embedded.y : 0;
+      const w = embedded.running ? embedded.w : 480;
+      const h = embedded.running ? embedded.h : 360;
+      return bootEmbeddedVM(modArg, dataUrl, x, y, w, h, "url");
+    } catch (err) {
+      embedded.lastError = errText(err);
+      embedded.running = false;
+      embedded.ready = false;
+      return Promise.resolve();
+    }
+  };
+  const bootEmbeddedVM = async (modArg, sourceArg, xArg, yArg, wArg, hArg, forcedKind = "") => {
+    const token = ++embeddedBootToken;
+    removeEmbeddedFrame();
+    embedded.mod = normalizeEmbeddedMod(modArg);
+    embedded.x = numberOr(xArg, 0);
+    embedded.y = numberOr(yArg, 0);
+    embedded.w = Math.max(32, numberOr(wArg, 480));
+    embedded.h = Math.max(32, numberOr(hArg, 360));
+    embedded.lastError = "";
+    embedded.projectUrl = "";
+    embedded.embedUrl = "";
+    embedded.sourceKind = "";
+    try {
+      const projectUrl = await resolveEmbeddedProject(sourceArg, forcedKind);
+      if (token !== embeddedBootToken) return;
+      const embedUrl = buildEmbedUrl(
+        embedded.mod,
+        projectUrl,
+        customEmbedUrl || embeddedModDefaults[embedded.mod],
+      );
+      embedded.projectUrl = projectUrl;
+      embedded.embedUrl = embedUrl;
+      createEmbeddedFrame(embedUrl);
+    } catch (err) {
+      if (token !== embeddedBootToken) return;
+      embedded.running = false;
+      embedded.ready = false;
+      embedded.lastError = errText(err);
+    }
+  };
+  const loadEmbeddedProject = (sourceArg) => {
+    if (!embedded.mod) {
+      embedded.lastError = "no embedded vm is open";
+      return undefined;
+    }
+    return bootEmbeddedVM(
+      embedded.mod,
+      sourceArg,
+      embedded.x,
+      embedded.y,
+      embedded.w,
+      embedded.h,
+    );
+  };
+  const embedCurrentProject = async (modArg, xArg, yArg, wArg, hArg) => {
+    try {
+      if (typeof vm.saveProjectSb3 !== "function") {
+        throw new Error("this vm cannot save the current project");
+      }
+      embedded.lastError = "saving current project...";
+      const saved = await vm.saveProjectSb3();
+      let dataUrl = "";
+      if (typeof saved === "string") {
+        dataUrl = saved;
+      } else if (saved instanceof Blob) {
+        dataUrl = await blobToDataUrl(saved);
+      } else if (saved && typeof saved.arrayBuffer === "function") {
+        const bytes = new Uint8Array(await saved.arrayBuffer());
+        dataUrl = `data:application/x.scratch.sb3;base64,${bytesToBase64(bytes)}`;
+      } else {
+        throw new Error("saveProjectSb3 returned no project data");
+      }
+      await bootEmbeddedVM(modArg, dataUrl, xArg, yArg, wArg, hArg, "url");
+    } catch (err) {
+      embedded.lastError = errText(err);
+      embedded.running = false;
+      embedded.ready = false;
+    }
+  };
+  const restartEmbeddedVM = () => {
+    if (!embedded.iframe || !embedded.embedUrl) {
+      embedded.lastError = "no embedded vm is running";
+      return;
+    }
+    embedded.ready = false;
+    embedded.lastError = "";
+    embedded.iframe.src = embedded.embedUrl;
+  };
+  const requestEmbeddedCapture = () => {
+    if (!embedded.iframe || !embedded.iframe.contentWindow) {
+      embedded.lastError = "no embedded vm is running";
+      return;
+    }
+    try {
+      embedded.iframe.contentWindow.postMessage({ type: "mw:capture-stage" }, "*");
+    } catch (err) {
+      embedded.lastError = errText(err);
+    }
+  };
+  const embeddedInfo = () => ({
+    mod: embedded.mod,
+    running: embedded.running,
+    ready: embedded.ready,
+    x: embedded.x,
+    y: embedded.y,
+    width: embedded.w,
+    height: embedded.h,
+    sourceKind: embedded.sourceKind,
+    hasProject: Boolean(embedded.projectUrl),
+    projectUrlLength: embedded.projectUrl.length,
+    stageWidth: embedded.stageWidth,
+    stageHeight: embedded.stageHeight,
+    hasCapture: Boolean(embedded.lastCapture),
+    metadata: embedded.metadata,
+    lastError: embedded.lastError,
+  });
+  window.addEventListener("message", (event) => {
+    const frame = embedded.iframe;
+    if (!frame || !event.source || event.source !== frame.contentWindow) return;
+    const data = event.data;
+    if (!data || typeof data !== "object") return;
+    switch (data.type) {
+      case "mw:embed-ready":
+        embedded.ready = true;
+        embedded.lastError = "";
+        break;
+      case "mw:stage-size":
+        embedded.stageWidth = numberOr(data.width, embedded.stageWidth);
+        embedded.stageHeight = numberOr(data.height, embedded.stageHeight);
+        break;
+      case "mw:project-metadata":
+        embedded.metadata = data;
+        break;
+      case "mw:stage-capture":
+        if (data.dataURL) embedded.lastCapture = String(data.dataURL);
+        else if (data.error) embedded.lastError = "embedded vm stage capture failed";
+        break;
+      case "mw:diagnostic":
+        if (
+          data.diagnostic &&
+          (data.diagnostic.type === "crash" || data.diagnostic.type === "error")
+        ) {
+          embedded.lastError = String(
+            data.diagnostic.error || data.diagnostic.message || "embedded vm error",
+          );
+        }
+        break;
+      default:
+        break;
+    }
+  });
+
   // Export for blocks
   window.__VM_TOOLS__ = {
     vm,
@@ -205,5 +844,17 @@ export function setup() {
       recorder = r;
     },
     getRecorder: () => recorder,
+    embeddedState: () => embedded,
+    embeddedInfo,
+    setEmbeddedUrl: (url) => {
+      customEmbedUrl = String(url ?? "").trim();
+    },
+    bootEmbeddedVM,
+    runInVM,
+    embedCurrentProject,
+    loadEmbeddedProject,
+    restartEmbeddedVM,
+    stopEmbeddedVM,
+    requestEmbeddedCapture,
   };
 }

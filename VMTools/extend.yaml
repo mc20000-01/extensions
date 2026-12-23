@@ -1,6 +1,6 @@
 name: "VM Tools"
-version: "0.1.6"
-description: "VM introspection, frame capture, and cross-mod compatibility tools"
+version: "0.1.8"
+description: "VM introspection, frame capture, embedded TurboWarp/PenguinMod/MistWarp stages, Fractch projects, and cross-mod compatibility tools"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
 
@@ -21,10 +21,17 @@ extension:
       items:
         - "turbowarp"
         - "penguinmod"
+        - "mistwarp"
         - "metawarp"
         - "phosphor"
         - "forkphorus"
         - "scratch3"
+    embeddedMods:
+      acceptReporters: true
+      items:
+        - "turboWarp"
+        - "penguinMod"
+        - "mistWarp"
     vmInfoTypes:
       acceptReporters: false
       items:
@@ -157,6 +164,125 @@ blocks:
       CODE:
         type: string
         defaultValue: "runtime.targets.length"
+  - "---"
+  - blockType: label
+    text: "Embedded VM"
+  - opcode: setEmbeddedUrl
+    blockType: command
+    text: "set embedded vm url [URL]"
+    arguments:
+      URL:
+        type: string
+        defaultValue: ""
+  - opcode: bootEmbeddedVM
+    blockType: command
+    text: "boot [MOD] vm with project [PROJECT] at x [X] y [Y] size [W] x [H]"
+    arguments:
+      MOD:
+        type: string
+        menu: embeddedMods
+        defaultValue: "turboWarp"
+      PROJECT:
+        type: string
+        defaultValue: ""
+      X:
+        type: number
+        defaultValue: 0
+      Y:
+        type: number
+        defaultValue: 0
+      W:
+        type: number
+        defaultValue: 480
+      H:
+        type: number
+        defaultValue: 360
+  - opcode: runInVM
+    blockType: cblock
+    branchCount: 1
+    text: "run in [MOD] vm { }"
+    arguments:
+      MOD:
+        type: string
+        menu: embeddedMods
+        defaultValue: "turboWarp"
+  - opcode: bootEmbeddedFractch
+    blockType: command
+    text: "boot [MOD] vm with fractch [CODE] at x [X] y [Y] size [W] x [H]"
+    arguments:
+      MOD:
+        type: string
+        menu: embeddedMods
+        defaultValue: "mistWarp"
+      CODE:
+        type: string
+        defaultValue: "when flag { say \"hello\"; }"
+      X:
+        type: number
+        defaultValue: 0
+      Y:
+        type: number
+        defaultValue: 0
+      W:
+        type: number
+        defaultValue: 480
+      H:
+        type: number
+        defaultValue: 360
+  - opcode: embedThisProject
+    blockType: command
+    text: "embed this project in [MOD] vm at x [X] y [Y] size [W] x [H]"
+    arguments:
+      MOD:
+        type: string
+        menu: embeddedMods
+        defaultValue: "mistWarp"
+      X:
+        type: number
+        defaultValue: 0
+      Y:
+        type: number
+        defaultValue: 0
+      W:
+        type: number
+        defaultValue: 480
+      H:
+        type: number
+        defaultValue: 360
+  - opcode: loadEmbeddedProject
+    blockType: command
+    text: "load project [PROJECT] into embedded vm"
+    arguments:
+      PROJECT:
+        type: string
+        defaultValue: ""
+  - opcode: restartEmbeddedVM
+    blockType: command
+    text: "restart embedded vm"
+  - opcode: stopEmbeddedVM
+    blockType: command
+    text: "stop embedded vm"
+  - opcode: embeddedVMRunning
+    blockType: boolean
+    text: "embedded vm running?"
+  - opcode: embeddedVMReady
+    blockType: boolean
+    text: "embedded vm ready?"
+  - opcode: embeddedVMMod
+    blockType: reporter
+    text: "embedded vm mod"
+  - opcode: embeddedVMInfo
+    blockType: reporter
+    text: "embedded vm info"
+  - opcode: embeddedVMLastError
+    blockType: reporter
+    text: "embedded vm last error"
+  - opcode: requestEmbeddedCapture
+    blockType: command
+    text: "capture embedded vm stage"
+  - opcode: embeddedStageImage
+    blockType: reporter
+    text: "embedded vm stage image"
   - "---"
   - blockType: label
     text: "Fracture / Reporters"

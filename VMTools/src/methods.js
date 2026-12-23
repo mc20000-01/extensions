@@ -17,10 +17,19 @@ export function vmMods() {
   return [
     "turboWarp",
     "penguinMod",
+    "mistWarp",
     "metaWarp",
     "phosphor",
     "forkphorus",
     "scratch3",
+  ];
+}
+
+export function embeddedMods() {
+  return [
+    "turboWarp",
+    "penguinMod",
+    "mistWarp",
   ];
 }
 
