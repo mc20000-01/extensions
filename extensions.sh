@@ -142,8 +142,18 @@ for config in */extend.yaml */extend.yml; do
   extensions+=("$dir")
 done
 
-if [ "${#extensions[@]}" -eq 0 ]; then
-  echo "error: no extensions with an extend.yaml found" >&2
+standalone_extensions=()
+for pkg in */package.json; do
+  [ -e "$pkg" ] || continue
+  dir="${pkg%/package.json}"
+  case " ${extensions[*]-} " in *" $dir "*) continue ;; esac
+  if node -e 'const p=require("./"+process.argv[1]);process.exit(p.scripts&&p.scripts["build:standalone"]?0:1)' "$pkg" >/dev/null 2>&1; then
+    standalone_extensions+=("$dir")
+  fi
+done
+
+if [ "${#extensions[@]}" -eq 0 ] && [ "${#standalone_extensions[@]}" -eq 0 ]; then
+  echo "error: no extensions with an extend.yaml or build:standalone script found" >&2
   exit 1
 fi
 
@@ -352,7 +362,7 @@ NODE
 }
 
 build_all() {
-  if [ "${#build_targets[@]}" -eq 0 ]; then
+  if [ "${#build_targets[@]}" -eq 0 ] && [ "${#standalone_extensions[@]}" -eq 0 ]; then
     echo "== no changed extensions to build"
     mkdir -p build
     touch build/.layout-v2
@@ -442,9 +452,26 @@ build_all() {
     save_hash "$dir" "$(extension_hash "$dir")"
   done
 
+  local standalone_log standalone_rc
+  for dir in "${standalone_extensions[@]}"; do
+    echo "== $dir"
+    standalone_log="$(mktemp)"
+    tmp_files+=("$standalone_log")
+    set +e
+    (cd "$dir" && npm run --silent build:standalone) 2>&1 | tee "$standalone_log"
+    standalone_rc=${PIPESTATUS[0]}
+    set -e
+    warning_counts["$dir"]=0
+    if [ "$standalone_rc" -ne 0 ]; then
+      echo "  !! build failed for $dir" >&2
+      build_failed["$dir"]=1
+      failures=$((failures + 1))
+    fi
+  done
+
   touch build/.layout-v2
   echo "== build summary"
-  for dir in "${build_targets[@]}"; do
+  for dir in "${build_targets[@]}" "${standalone_extensions[@]}"; do
     if [ -n "${build_failed[$dir]:-}" ]; then
       printf '  %-18s FAILED\n' "$dir"
     else

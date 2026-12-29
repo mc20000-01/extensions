@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -41,6 +41,11 @@ const single = [
 ].join("\n");
 
 writeFileSync(join(root, "browserData-0.1.0.js"), single, "utf8");
+const version = "0.1.0";
+const buildDir = join(resolve(root, ".."), "build", "browserData", version);
+mkdirSync(buildDir, { recursive: true });
+writeFileSync(join(buildDir, `browserData-v${version}.js`), single, "utf8");
+writeFileSync(join(buildDir, "browserData-latest.js"), single, "utf8");
 
 const htmlPath = join(root, "index.html");
 let html = readFileSync(htmlPath, "utf8");
