@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40,8 +40,7 @@ const single = [
   "",
 ].join("\n");
 
-mkdirSync(join(root, "dist"), { recursive: true });
-writeFileSync(join(root, "dist", "extension.js"), single, "utf8");
+writeFileSync(join(root, "browserData.js"), single, "utf8");
 
 const htmlPath = join(root, "index.html");
 let html = readFileSync(htmlPath, "utf8");
@@ -56,4 +55,4 @@ const block = [
 html = html.replace(markerPattern, () => block);
 writeFileSync(htmlPath, html, "utf8");
 
-console.log(`Built dist/extension.js (${single.length} bytes) and embedded ${json.length} source bytes in index.html`);
+console.log(`Built browserData.js (${single.length} bytes) and embedded ${json.length} source bytes in index.html`);

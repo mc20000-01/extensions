@@ -1,0 +1,595 @@
+(function (Scratch) {
+  "use strict";
+
+  const safeCall = (fn, fallback) => {
+      try {
+        const value = fn();
+        return value === undefined || value === null ? fallback : value;
+      } catch {
+        return fallback;
+      }
+    };
+
+    const finiteNumber = (value, fallback = 0) => {
+      const number = typeof value === "number" ? value : Number(value);
+      return Number.isFinite(number) ? number : fallback;
+    };
+
+    const safeString = (value, fallback = "") => {
+      if (typeof value === "string") return value;
+      if (value === undefined || value === null) return fallback;
+      try {
+        return String(value);
+      } catch {
+        return fallback;
+      }
+    };
+
+    const safeBoolean = (value) => value === true;
+
+    const mediaMatches = (env, query) =>
+      safeCall(() => {
+        if (!env || typeof env.matchMedia !== "function") return false;
+        const list = env.matchMedia(query);
+        return safeBoolean(list && list.matches);
+      }, false);
+
+    Scratch.extensions.browserDataUtils = {
+      safeCall,
+      finiteNumber,
+      safeString,
+      safeBoolean,
+      mediaMatches,
+    };
+
+  {
+    const { safeCall, finiteNumber, safeString, safeBoolean, mediaMatches } =
+        Scratch.extensions.browserDataUtils;
+
+      const defaults = {
+        innerWidth: 0,
+        innerHeight: 0,
+        outerWidth: 0,
+        outerHeight: 0,
+        devicePixelRatio: 0,
+        visualViewportWidth: 0,
+        visualViewportHeight: 0,
+        screenWidth: 0,
+        screenHeight: 0,
+        screenAvailWidth: 0,
+        screenAvailHeight: 0,
+        screenColorDepth: 0,
+        screenOrientation: "",
+        language: "",
+        languages: "",
+        platform: "",
+        userAgent: "",
+        hardwareConcurrency: 0,
+        deviceMemory: 0,
+        maxTouchPoints: 0,
+        onLine: false,
+        effectiveType: "",
+        downlink: 0,
+        rtt: 0,
+        saveData: false,
+        darkMode: false,
+        reducedMotion: false,
+        pointerCoarse: false,
+        pointerFine: false,
+        touch: false,
+        timeZone: "",
+        performanceNow: 0,
+        visibilityState: "",
+        hidden: false,
+        fullscreen: false,
+        batteryLevel: 0,
+        batteryCharging: false,
+        batteryChargingTime: 0,
+        batteryDischargingTime: 0,
+      };
+
+      const readSync = (env) => {
+        const root = env || {};
+        const nav = safeCall(() => root.navigator, null);
+        const scr = safeCall(() => root.screen, null);
+        const doc = safeCall(() => root.document, null);
+        const perf = safeCall(() => root.performance, null);
+        const viewport = safeCall(() => root.visualViewport, null);
+        const connection = nav
+          ? safeCall(() => nav.connection || nav.mozConnection || nav.webkitConnection, null)
+          : null;
+        const intl = safeCall(() => root.Intl, null) || (typeof Intl !== "undefined" ? Intl : null);
+        const languagesRaw = nav ? safeCall(() => nav.languages, null) : null;
+        const languages = Array.isArray(languagesRaw)
+          ? languagesRaw.map((item) => safeString(item, "")).join(", ")
+          : safeString(languagesRaw, "");
+        const maxTouchPoints = nav ? finiteNumber(safeCall(() => nav.maxTouchPoints, 0), 0) : 0;
+        const pointerCoarse = mediaMatches(root, "(pointer: coarse)");
+        const pointerFine = mediaMatches(root, "(pointer: fine)");
+        const timeZone = intl
+          ? safeCall(() => safeString(new intl.DateTimeFormat().resolvedOptions().timeZone, ""), "")
+          : "";
+        const orientation = safeCall(
+          () => safeString(scr && scr.orientation && scr.orientation.type, ""),
+          "",
+        );
+        const now = perf ? safeCall(() => finiteNumber(perf.now(), 0), 0) : 0;
+        const fullscreen = doc
+          ? safeCall(
+              () => doc.fullscreenElement !== null && doc.fullscreenElement !== undefined,
+              false,
+            )
+          : false;
+
+        return {
+          innerWidth: finiteNumber(safeCall(() => root.innerWidth, 0), 0),
+          innerHeight: finiteNumber(safeCall(() => root.innerHeight, 0), 0),
+          outerWidth: finiteNumber(safeCall(() => root.outerWidth, 0), 0),
+          outerHeight: finiteNumber(safeCall(() => root.outerHeight, 0), 0),
+          devicePixelRatio: finiteNumber(safeCall(() => root.devicePixelRatio, 0), 0),
+          visualViewportWidth: finiteNumber(safeCall(() => viewport && viewport.width, 0), 0),
+          visualViewportHeight: finiteNumber(safeCall(() => viewport && viewport.height, 0), 0),
+          screenWidth: finiteNumber(safeCall(() => scr && scr.width, 0), 0),
+          screenHeight: finiteNumber(safeCall(() => scr && scr.height, 0), 0),
+          screenAvailWidth: finiteNumber(safeCall(() => scr && scr.availWidth, 0), 0),
+          screenAvailHeight: finiteNumber(safeCall(() => scr && scr.availHeight, 0), 0),
+          screenColorDepth: finiteNumber(safeCall(() => scr && scr.colorDepth, 0), 0),
+          screenOrientation: orientation,
+          language: nav ? safeString(safeCall(() => nav.language, ""), "") : "",
+          languages,
+          platform: nav ? safeString(safeCall(() => nav.platform, ""), "") : "",
+          userAgent: nav ? safeString(safeCall(() => nav.userAgent, ""), "") : "",
+          hardwareConcurrency: nav
+            ? finiteNumber(safeCall(() => nav.hardwareConcurrency, 0), 0)
+            : 0,
+          deviceMemory: nav ? finiteNumber(safeCall(() => nav.deviceMemory, 0), 0) : 0,
+          maxTouchPoints,
+          onLine: nav ? safeCall(() => safeBoolean(nav.onLine), false) : false,
+          effectiveType: connection
+            ? safeString(safeCall(() => connection.effectiveType, ""), "")
+            : "",
+          downlink: connection ? finiteNumber(safeCall(() => connection.downlink, 0), 0) : 0,
+          rtt: connection ? finiteNumber(safeCall(() => connection.rtt, 0), 0) : 0,
+          saveData: connection ? safeCall(() => safeBoolean(connection.saveData), false) : false,
+          darkMode: mediaMatches(root, "(prefers-color-scheme: dark)"),
+          reducedMotion: mediaMatches(root, "(prefers-reduced-motion: reduce)"),
+          pointerCoarse,
+          pointerFine,
+          touch: pointerCoarse || maxTouchPoints > 0,
+          timeZone,
+          performanceNow: now,
+          visibilityState: doc ? safeString(safeCall(() => doc.visibilityState, ""), "") : "",
+          hidden: doc ? safeCall(() => safeBoolean(doc.hidden), false) : false,
+          fullscreen,
+        };
+      };
+
+      const readBattery = (env) => {
+        const fallback = {
+          batteryLevel: 0,
+          batteryCharging: false,
+          batteryChargingTime: 0,
+          batteryDischargingTime: 0,
+        };
+        const nav = env ? safeCall(() => env.navigator, null) : null;
+        if (!nav) return Promise.resolve({ ...fallback });
+        const getBattery = safeCall(() => nav.getBattery, null);
+        if (typeof getBattery !== "function") return Promise.resolve({ ...fallback });
+        const pending = safeCall(() => getBattery.call(nav), null);
+        if (!pending || typeof pending.then !== "function") return Promise.resolve({ ...fallback });
+
+        return Promise.resolve(pending)
+          .then((battery) => {
+            if (!battery) return { ...fallback };
+            return {
+              batteryLevel: Math.min(
+                1,
+                Math.max(0, finiteNumber(safeCall(() => battery.level, 0), 0)),
+              ),
+              batteryCharging: safeCall(() => safeBoolean(battery.charging), false),
+              batteryChargingTime: finiteNumber(safeCall(() => battery.chargingTime, 0), 0),
+              batteryDischargingTime: finiteNumber(
+                safeCall(() => battery.dischargingTime, 0),
+                0,
+              ),
+            };
+          })
+          .catch(() => ({ ...fallback }));
+      };
+
+      Scratch.extensions.browserDataCore = { defaults, readSync, readBattery };
+  }
+
+  {
+    const extensions = Scratch.extensions;
+      if (!extensions || typeof extensions.register !== "function") return;
+
+      const core = extensions.browserDataCore;
+      if (!core) {
+        console.error("browser data: load ext/utils.js and ext/data.js before ext/index.js");
+        return;
+      }
+
+      const { defaults, readSync, readBattery } = core;
+      const windowMetrics = [
+        "innerWidth",
+        "innerHeight",
+        "outerWidth",
+        "outerHeight",
+        "devicePixelRatio",
+        "visualViewportWidth",
+        "visualViewportHeight",
+      ];
+      const screenItems = ["width", "height", "availWidth", "availHeight", "colorDepth"];
+      const screenKeys = {
+        width: "screenWidth",
+        height: "screenHeight",
+        availWidth: "screenAvailWidth",
+        availHeight: "screenAvailHeight",
+        colorDepth: "screenColorDepth",
+      };
+      const navigatorTextItems = ["language", "languages", "platform", "userAgent"];
+      const navigatorNumberItems = ["hardwareConcurrency", "deviceMemory", "maxTouchPoints"];
+      const connectionItems = ["downlink", "rtt"];
+      const batteryItems = ["level", "chargingTime", "dischargingTime"];
+      const batteryKeys = {
+        level: "batteryLevel",
+        chargingTime: "batteryChargingTime",
+        dischargingTime: "batteryDischargingTime",
+      };
+
+      const pick = (value, allowed) =>
+        typeof value === "string" && allowed.includes(value) ? value : allowed[0];
+
+      const isLive = () => Boolean(extensions.unsandboxed);
+      let snapshot = null;
+
+      const readLive = () => {
+        if (!isLive()) return { ...defaults };
+        try {
+          return { ...defaults, ...readSync(globalThis) };
+        } catch {
+          return { ...defaults };
+        }
+      };
+
+      const valueOf = (key) => {
+        if (snapshot) return snapshot[key] === undefined ? defaults[key] : snapshot[key];
+        const values = readLive();
+        return values[key] === undefined ? defaults[key] : values[key];
+      };
+
+      const numeric = (key) => {
+        const value = valueOf(key);
+        return typeof value === "number" && Number.isFinite(value) ? value : 0;
+      };
+
+      const text = (key) => {
+        const value = valueOf(key);
+        return typeof value === "string" ? value : "";
+      };
+
+      const flag = (key) => valueOf(key) === true;
+
+      const batteryValue = (key) => {
+        if (snapshot) {
+          const cached = snapshot[key];
+          return typeof cached === "number" && Number.isFinite(cached) ? cached : 0;
+        }
+        if (!isLive()) return 0;
+        try {
+          return readBattery(globalThis)
+            .then((battery) =>
+              typeof battery[key] === "number" && Number.isFinite(battery[key])
+                ? battery[key]
+                : 0,
+            )
+            .catch(() => 0);
+        } catch {
+          return 0;
+        }
+      };
+
+      const batteryCharging = () => {
+        if (snapshot) return snapshot.batteryCharging === true;
+        if (!isLive()) return false;
+        try {
+          return readBattery(globalThis)
+            .then((battery) => battery.batteryCharging === true)
+            .catch(() => false);
+        } catch {
+          return false;
+        }
+      };
+
+      const refresh = () => {
+        const syncValues = readLive();
+        if (!isLive()) {
+          snapshot = { ...defaults, ...syncValues };
+          return;
+        }
+        try {
+          return readBattery(globalThis)
+            .then((battery) => {
+              snapshot = { ...defaults, ...syncValues, ...battery };
+            })
+            .catch(() => {
+              snapshot = { ...defaults, ...syncValues };
+            });
+        } catch {
+          snapshot = { ...defaults, ...syncValues };
+        }
+      };
+
+      class BrowserDataExtension {
+        getInfo() {
+          return {
+            id: "browserData",
+            name: "browser data",
+            color1: "#8661c1",
+            color2: "#a27cc4",
+            color3: "#efbcd5",
+            menus: {
+              windowMetrics: { acceptReporters: true, items: windowMetrics },
+              screenMetrics: { acceptReporters: true, items: screenItems },
+              navigatorText: { acceptReporters: true, items: navigatorTextItems },
+              navigatorNumber: { acceptReporters: true, items: navigatorNumberItems },
+              connectionNumbers: { acceptReporters: true, items: connectionItems },
+              batteryNumbers: { acceptReporters: true, items: batteryItems },
+            },
+            blocks: [
+              { blockType: Scratch.BlockType.LABEL, text: "Window" },
+              {
+                opcode: "windowMetric",
+                blockType: Scratch.BlockType.REPORTER,
+                text: "window [METRIC]",
+                arguments: {
+                  METRIC: {
+                    type: Scratch.ArgumentType.STRING,
+                    menu: "windowMetrics",
+                    defaultValue: "innerWidth",
+                  },
+                },
+              },
+              {
+                opcode: "screenMetric",
+                blockType: Scratch.BlockType.REPORTER,
+                text: "screen [METRIC]",
+                arguments: {
+                  METRIC: {
+                    type: Scratch.ArgumentType.STRING,
+                    menu: "screenMetrics",
+                    defaultValue: "width",
+                  },
+                },
+              },
+              {
+                opcode: "screenOrientation",
+                blockType: Scratch.BlockType.REPORTER,
+                text: "screen orientation type",
+              },
+              { blockType: Scratch.BlockType.LABEL, text: "Navigator" },
+              {
+                opcode: "navigatorText",
+                blockType: Scratch.BlockType.REPORTER,
+                text: "navigator [PROPERTY]",
+                arguments: {
+                  PROPERTY: {
+                    type: Scratch.ArgumentType.STRING,
+                    menu: "navigatorText",
+                    defaultValue: "language",
+                  },
+                },
+              },
+              {
+                opcode: "navigatorNumber",
+                blockType: Scratch.BlockType.REPORTER,
+                text: "navigator [PROPERTY]",
+                arguments: {
+                  PROPERTY: {
+                    type: Scratch.ArgumentType.STRING,
+                    menu: "navigatorNumber",
+                    defaultValue: "hardwareConcurrency",
+                  },
+                },
+              },
+              {
+                opcode: "isOnline",
+                blockType: Scratch.BlockType.BOOLEAN,
+                text: "online?",
+              },
+              { blockType: Scratch.BlockType.LABEL, text: "Connection" },
+              {
+                opcode: "connectionEffectiveType",
+                blockType: Scratch.BlockType.REPORTER,
+                text: "connection effective type",
+              },
+              {
+                opcode: "connectionNumber",
+                blockType: Scratch.BlockType.REPORTER,
+                text: "connection [PROPERTY]",
+                arguments: {
+                  PROPERTY: {
+                    type: Scratch.ArgumentType.STRING,
+                    menu: "connectionNumbers",
+                    defaultValue: "downlink",
+                  },
+                },
+              },
+              {
+                opcode: "isSaveData",
+                blockType: Scratch.BlockType.BOOLEAN,
+                text: "save data?",
+              },
+              { blockType: Scratch.BlockType.LABEL, text: "Media queries" },
+              {
+                opcode: "isDarkMode",
+                blockType: Scratch.BlockType.BOOLEAN,
+                text: "dark mode?",
+              },
+              {
+                opcode: "isReducedMotion",
+                blockType: Scratch.BlockType.BOOLEAN,
+                text: "reduced motion?",
+              },
+              {
+                opcode: "isTouch",
+                blockType: Scratch.BlockType.BOOLEAN,
+                text: "touch?",
+              },
+              {
+                opcode: "isCoarsePointer",
+                blockType: Scratch.BlockType.BOOLEAN,
+                text: "coarse pointer?",
+              },
+              {
+                opcode: "isFinePointer",
+                blockType: Scratch.BlockType.BOOLEAN,
+                text: "fine pointer?",
+              },
+              { blockType: Scratch.BlockType.LABEL, text: "Time and page" },
+              {
+                opcode: "timeZone",
+                blockType: Scratch.BlockType.REPORTER,
+                text: "time zone",
+              },
+              {
+                opcode: "performanceNow",
+                blockType: Scratch.BlockType.REPORTER,
+                text: "performance.now (ms)",
+              },
+              {
+                opcode: "visibilityState",
+                blockType: Scratch.BlockType.REPORTER,
+                text: "visibility state",
+              },
+              {
+                opcode: "isHidden",
+                blockType: Scratch.BlockType.BOOLEAN,
+                text: "page hidden?",
+              },
+              {
+                opcode: "isFullscreen",
+                blockType: Scratch.BlockType.BOOLEAN,
+                text: "fullscreen?",
+              },
+              { blockType: Scratch.BlockType.LABEL, text: "Battery" },
+              {
+                opcode: "batteryNumber",
+                blockType: Scratch.BlockType.REPORTER,
+                text: "battery [PROPERTY]",
+                arguments: {
+                  PROPERTY: {
+                    type: Scratch.ArgumentType.STRING,
+                    menu: "batteryNumbers",
+                    defaultValue: "level",
+                  },
+                },
+              },
+              {
+                opcode: "isBatteryCharging",
+                blockType: Scratch.BlockType.BOOLEAN,
+                text: "battery charging?",
+              },
+              { blockType: Scratch.BlockType.LABEL, text: "Cache" },
+              {
+                opcode: "refreshBrowserData",
+                blockType: Scratch.BlockType.COMMAND,
+                text: "refresh browser data",
+              },
+            ],
+          };
+        }
+
+        windowMetric(args) {
+          return numeric(pick(args && args.METRIC, windowMetrics));
+        }
+
+        screenMetric(args) {
+          return numeric(screenKeys[pick(args && args.METRIC, screenItems)]);
+        }
+
+        screenOrientation() {
+          return text("screenOrientation");
+        }
+
+        navigatorText(args) {
+          return text(pick(args && args.PROPERTY, navigatorTextItems));
+        }
+
+        navigatorNumber(args) {
+          return numeric(pick(args && args.PROPERTY, navigatorNumberItems));
+        }
+
+        isOnline() {
+          return flag("onLine");
+        }
+
+        connectionEffectiveType() {
+          return text("effectiveType");
+        }
+
+        connectionNumber(args) {
+          return numeric(pick(args && args.PROPERTY, connectionItems));
+        }
+
+        isSaveData() {
+          return flag("saveData");
+        }
+
+        isDarkMode() {
+          return flag("darkMode");
+        }
+
+        isReducedMotion() {
+          return flag("reducedMotion");
+        }
+
+        isTouch() {
+          return flag("touch");
+        }
+
+        isCoarsePointer() {
+          return flag("pointerCoarse");
+        }
+
+        isFinePointer() {
+          return flag("pointerFine");
+        }
+
+        timeZone() {
+          return text("timeZone");
+        }
+
+        performanceNow() {
+          return numeric("performanceNow");
+        }
+
+        visibilityState() {
+          return text("visibilityState");
+        }
+
+        isHidden() {
+          return flag("hidden");
+        }
+
+        isFullscreen() {
+          return flag("fullscreen");
+        }
+
+        batteryNumber(args) {
+          return batteryValue(batteryKeys[pick(args && args.PROPERTY, batteryItems)]);
+        }
+
+        isBatteryCharging() {
+          return batteryCharging();
+        }
+
+        refreshBrowserData() {
+          return refresh();
+        }
+      }
+
+      extensions.register(new BrowserDataExtension());
+  }
+})(Scratch);
