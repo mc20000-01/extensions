@@ -3,6 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const version = "0.1.1";
 const read = (name) => readFileSync(join(root, "ext", name), "utf8");
 const unwrap = (source) => {
   const text = source.replace(/\r\n/g, "\n");
@@ -40,8 +41,7 @@ const single = [
   "",
 ].join("\n");
 
-writeFileSync(join(root, "browserData-0.1.0.js"), single, "utf8");
-const version = "0.1.0";
+writeFileSync(join(root, `browserData-${version}.js`), single, "utf8");
 const buildDir = join(resolve(root, ".."), "build", "browserData", version);
 mkdirSync(buildDir, { recursive: true });
 writeFileSync(join(buildDir, `browserData-v${version}.js`), single, "utf8");
@@ -60,4 +60,4 @@ const block = [
 html = html.replace(markerPattern, () => block);
 writeFileSync(htmlPath, html, "utf8");
 
-console.log(`Built browserData-0.1.0.js (${single.length} bytes) and embedded ${json.length} source bytes in index.html`);
+console.log(`Built browserData-${version}.js (${single.length} bytes) and embedded ${json.length} source bytes in index.html`);

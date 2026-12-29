@@ -1,7 +1,9 @@
 (function (Scratch) {
   "use strict";
 
-  const safeCall = (fn, fallback) => {
+  const DOWNLOADS_URL = "https://twexts.sdisk.us/downloads";
+
+    const safeCall = (fn, fallback) => {
       try {
         const value = fn();
         return value === undefined || value === null ? fallback : value;
@@ -35,6 +37,7 @@
       }, false);
 
     Scratch.extensions.browserDataUtils = {
+      DOWNLOADS_URL,
       safeCall,
       finiteNumber,
       safeString,
@@ -211,6 +214,7 @@
       }
 
       const { defaults, readSync, readBattery } = core;
+      const { DOWNLOADS_URL } = extensions.browserDataUtils;
       const windowMetrics = [
         "innerWidth",
         "innerHeight",
@@ -232,6 +236,7 @@
       const navigatorNumberItems = ["hardwareConcurrency", "deviceMemory", "maxTouchPoints"];
       const connectionItems = ["downlink", "rtt"];
       const batteryItems = ["level", "chargingTime", "dischargingTime"];
+      const downloadsVariants = ["unifile", "multi-file"];
       const batteryKeys = {
         level: "batteryLevel",
         chargingTime: "batteryChargingTime",
@@ -240,6 +245,16 @@
 
       const pick = (value, allowed) =>
         typeof value === "string" && allowed.includes(value) ? value : allowed[0];
+
+      const runOpenDownloads = (variant) => {
+        const selected = pick(variant, downloadsVariants);
+        const query = selected === "multi-file" ? "multifile" : "unifile";
+        try {
+          if (typeof globalThis.open === "function") {
+            globalThis.open(DOWNLOADS_URL + "?variant=" + query, "_blank", "noopener");
+          }
+        } catch {}
+      };
 
       const isLive = () => Boolean(extensions.unsandboxed);
       let snapshot = null;
@@ -336,6 +351,7 @@
               navigatorNumber: { acceptReporters: true, items: navigatorNumberItems },
               connectionNumbers: { acceptReporters: true, items: connectionItems },
               batteryNumbers: { acceptReporters: true, items: batteryItems },
+              downloadsVariants: { acceptReporters: true, items: downloadsVariants },
             },
             blocks: [
               { blockType: Scratch.BlockType.LABEL, text: "Window" },
@@ -497,6 +513,19 @@
                 blockType: Scratch.BlockType.COMMAND,
                 text: "refresh browser data",
               },
+              { blockType: Scratch.BlockType.LABEL, text: "Downloads" },
+              {
+                opcode: "openDownloadsPage",
+                blockType: Scratch.BlockType.COMMAND,
+                text: "open downloads page [VARIANT]",
+                arguments: {
+                  VARIANT: {
+                    type: Scratch.ArgumentType.STRING,
+                    menu: "downloadsVariants",
+                    defaultValue: "unifile",
+                  },
+                },
+              },
             ],
           };
         }
@@ -587,6 +616,10 @@
 
         refreshBrowserData() {
           return refresh();
+        }
+
+        openDownloadsPage(args) {
+          runOpenDownloads(args && args.VARIANT);
         }
       }
 

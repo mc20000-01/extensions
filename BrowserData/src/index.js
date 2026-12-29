@@ -68,6 +68,7 @@ ${indent(helpers, 2)}
     batteryNumber: (args) => batteryValue(batteryKeys[pick(args && args.PROPERTY, batteryItems)]),
     isBatteryCharging: () => batteryCharging(),
     refreshBrowserData: () => refresh(),
+    openDownloadsPage: (args) => runOpenDownloads(args && args.VARIANT),
   };
 })();
 `;
@@ -95,4 +96,5 @@ export const blocks = {
   batteryNumber: (args) => api.batteryNumber(args),
   isBatteryCharging: () => api.isBatteryCharging(),
   refreshBrowserData: () => api.refreshBrowserData(),
+  openDownloadsPage: (args) => api.openDownloadsPage(args),
 };

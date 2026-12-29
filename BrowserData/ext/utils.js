@@ -1,6 +1,8 @@
 (function (Scratch) {
   "use strict";
 
+  const DOWNLOADS_URL = "https://twexts.sdisk.us/downloads";
+
   const safeCall = (fn, fallback) => {
     try {
       const value = fn();
@@ -35,6 +37,7 @@
     }, false);
 
   Scratch.extensions.browserDataUtils = {
+    DOWNLOADS_URL,
     safeCall,
     finiteNumber,
     safeString,

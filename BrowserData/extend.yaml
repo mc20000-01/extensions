@@ -1,5 +1,5 @@
 name: "browser data"
-version: "0.1.0"
+version: "0.1.1"
 description: "Read-only live window, screen, navigator, connection, media, time, page and battery values."
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
@@ -63,6 +63,11 @@ extension:
         - "level"
         - "chargingTime"
         - "dischargingTime"
+    downloadsVariants:
+      acceptReporters: true
+      items:
+        - "unifile"
+        - "multi-file"
 
 blocks:
   - blockType: label
@@ -175,3 +180,13 @@ blocks:
   - opcode: refreshBrowserData
     blockType: command
     text: "refresh browser data"
+  - blockType: label
+    text: "Downloads"
+  - opcode: openDownloadsPage
+    blockType: command
+    text: "open downloads page [VARIANT]"
+    arguments:
+      VARIANT:
+        type: string
+        menu: downloadsVariants
+        defaultValue: "unifile"
