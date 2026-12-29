@@ -23,6 +23,7 @@ Actions (combine them):
       --version-bump     Alias for --vbump
   -c, --commit MESSAGE   Stage and commit all changes with MESSAGE
       --push             Push the current branch
+  -f, --force [DIR]      Force publish all extensions, or only DIR
   -h, --help             Show this help
 
 Options:
@@ -37,6 +38,7 @@ Examples:
   ./extensions.sh --publish
   ./extensions.sh --vbump --publish
   ./extensions.sh --vbump minor --publish --token "$TRIFLARE_TOKEN"
+  ./extensions.sh --publish --force BrowserData
   ./extensions.sh --release --commit "Update extensions" --push
 EOF
 }
@@ -52,6 +54,8 @@ want_release=0
 want_commit=0
 want_push=0
 want_vbump=0
+want_force=0
+force_target=""
 bump_level="patch"
 
 while [ $# -gt 0 ]; do
@@ -82,6 +86,15 @@ while [ $# -gt 0 ]; do
       shift 2
       ;;
     --push) want_push=1; shift ;;
+    -f | --force)
+      want_force=1
+      want_publish=1
+      shift
+      if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then
+        force_target="$1"
+        shift
+      fi
+      ;;
     -t | --token)
       [ $# -ge 2 ] || { echo "error: $1 needs a token" >&2; exit 2; }
       token="$2"
@@ -133,23 +146,23 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 
+standalone_extensions=()
+for pkg in */package.json; do
+  [ -e "$pkg" ] || continue
+  dir="${pkg%/package.json}"
+  if node -e 'const p=require("./"+process.argv[1]);process.exit(p.scripts&&p.scripts["build:standalone"]?0:1)' "$pkg" >/dev/null 2>&1; then
+    standalone_extensions+=("$dir")
+  fi
+done
+
 extensions=()
 for config in */extend.yaml */extend.yml; do
   [ -e "$config" ] || continue
   dir="${config%/extend.yaml}"
   dir="${dir%/extend.yml}"
+  case " ${standalone_extensions[*]-} " in *" $dir "*) continue ;; esac
   case " ${extensions[*]-} " in *" $dir "*) continue ;; esac
   extensions+=("$dir")
-done
-
-standalone_extensions=()
-for pkg in */package.json; do
-  [ -e "$pkg" ] || continue
-  dir="${pkg%/package.json}"
-  case " ${extensions[*]-} " in *" $dir "*) continue ;; esac
-  if node -e 'const p=require("./"+process.argv[1]);process.exit(p.scripts&&p.scripts["build:standalone"]?0:1)' "$pkg" >/dev/null 2>&1; then
-    standalone_extensions+=("$dir")
-  fi
 done
 
 if [ "${#extensions[@]}" -eq 0 ] && [ "${#standalone_extensions[@]}" -eq 0 ]; then
@@ -196,6 +209,7 @@ bump_semver() {
 }
 
 build_hashes_file=".build-hashes"
+publish_hashes_file=".publish-hashes"
 
 extension_hash() {
   local dir="$1"
@@ -207,22 +221,61 @@ extension_hash() {
     sha256sum | awk '{print $1}'
 }
 
-hash_for() {
-  local dir="$1"
-  if [ -f "$build_hashes_file" ]; then
-    awk -F '\t' -v d="$dir" '$1 == d { print $2 }' "$build_hashes_file" | tail -n1
+hash_from_file() {
+  local file="$1" dir="$2"
+  if [ -f "$file" ]; then
+    awk -F '\t' -v d="$dir" '$1 == d { print $2 }' "$file" | tail -n1
   fi
 }
 
-save_hash() {
-  local dir="$1" hash="$2" tmp
+save_hash_to_file() {
+  local file="$1" dir="$2" hash="$3" tmp
   tmp="$(mktemp)"
   tmp_files+=("$tmp")
-  if [ -f "$build_hashes_file" ]; then
-    awk -F '\t' -v d="$dir" '$1 != d' "$build_hashes_file" > "$tmp" || true
+  if [ -f "$file" ]; then
+    awk -F '\t' -v d="$dir" '$1 != d' "$file" > "$tmp" || true
   fi
   printf '%s\t%s\n' "$dir" "$hash" >> "$tmp"
-  mv "$tmp" "$build_hashes_file"
+  mv "$tmp" "$file"
+}
+
+hash_for() {
+  hash_from_file "$build_hashes_file" "$1"
+}
+
+save_hash() {
+  save_hash_to_file "$build_hashes_file" "$1" "$2"
+}
+
+publish_hash_for() {
+  hash_from_file "$publish_hashes_file" "$1"
+}
+
+save_publish_hash() {
+  save_hash_to_file "$publish_hashes_file" "$1" "$2"
+}
+
+standalone_meta() {
+  local dir="$1"
+  node -e '
+    const fs = require("fs");
+    const dir = process.argv[1];
+    let id = "";
+    let version = "";
+    try {
+      const m = JSON.parse(fs.readFileSync(dir + "/manifest.json", "utf8"));
+      id = m.id || "";
+      version = m.version || "";
+    } catch {}
+    if (!id || !version) {
+      try {
+        const p = JSON.parse(fs.readFileSync(dir + "/package.json", "utf8"));
+        id = id || (p.standalone && p.standalone.id) || p.name || "";
+        version = version || p.version || "";
+      } catch {}
+    }
+    process.stdout.write(id + "\t" + version);
+  ' "$dir"
 }
 
 bump_all_versions() {
@@ -362,7 +415,7 @@ NODE
 }
 
 build_all() {
-  if [ "${#build_targets[@]}" -eq 0 ] && [ "${#standalone_extensions[@]}" -eq 0 ]; then
+  if [ "${#build_targets[@]}" -eq 0 ] && [ "${#standalone_build_targets[@]}" -eq 0 ]; then
     echo "== no changed extensions to build"
     mkdir -p build
     touch build/.layout-v2
@@ -452,8 +505,8 @@ build_all() {
     save_hash "$dir" "$(extension_hash "$dir")"
   done
 
-  local standalone_log standalone_rc
-  for dir in "${standalone_extensions[@]}"; do
+  local standalone_log standalone_rc meta
+  for dir in "${standalone_build_targets[@]}"; do
     echo "== $dir"
     standalone_log="$(mktemp)"
     tmp_files+=("$standalone_log")
@@ -466,12 +519,28 @@ build_all() {
       echo "  !! build failed for $dir" >&2
       build_failed["$dir"]=1
       failures=$((failures + 1))
+      continue
     fi
+    meta="$(standalone_meta "$dir")"
+    IFS=$'\t' read -r ext_id version <<< "$meta" || true
+    if [ -z "$ext_id" ] || [ -z "$version" ]; then
+      echo "  !! missing id or version in $dir" >&2
+      build_failed["$dir"]=1
+      failures=$((failures + 1))
+      continue
+    fi
+    if [ ! -f "build/$ext_id/$version/${ext_id}-v${version}.js" ]; then
+      echo "  !! output not found: build/$ext_id/$version/${ext_id}-v${version}.js" >&2
+      build_failed["$dir"]=1
+      failures=$((failures + 1))
+      continue
+    fi
+    save_hash "$dir" "$(extension_hash "$dir")"
   done
 
   touch build/.layout-v2
   echo "== build summary"
-  for dir in "${build_targets[@]}" "${standalone_extensions[@]}"; do
+  for dir in "${build_targets[@]}" "${standalone_build_targets[@]}"; do
     if [ -n "${build_failed[$dir]:-}" ]; then
       printf '  %-18s FAILED\n' "$dir"
     else
@@ -527,10 +596,10 @@ publish_order() {
 }
 
 publish_all() {
-  local dir count
+  local dir count rc failures=0
   local -a ordered=()
 
-  if [ "${#publish_targets[@]}" -eq 0 ]; then
+  if [ "${#publish_targets[@]}" -eq 0 ] && [ "${#standalone_publish_targets[@]}" -eq 0 ]; then
     echo "== no changed extensions to publish"
     return 0
   fi
@@ -538,7 +607,7 @@ publish_all() {
   while IFS= read -r dir; do
     ordered+=("$dir")
   done < <(
-    for dir in "${publish_targets[@]}"; do
+    for dir in "${publish_targets[@]}" "${standalone_publish_targets[@]}"; do
       count="${warning_counts[$dir]:-0}"
       printf '%d\t%s\n' "$count" "$dir"
     done | sort -n -k1,1 -k2,2 | cut -f2-
@@ -551,8 +620,22 @@ publish_all() {
 
   for dir in "${ordered[@]}"; do
     echo "== publishing $dir"
+    set +e
     publish_one "$dir"
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ]; then
+      save_publish_hash "$dir" "$(extension_hash "$dir")"
+    else
+      echo "  !! publish failed for $dir" >&2
+      failures=$((failures + 1))
+    fi
   done
+
+  if [ "$failures" -ne 0 ]; then
+    echo "error: $failures extension publish(es) failed" >&2
+    exit 1
+  fi
 }
 
 rotur_api="https://git.rotur.dev/api/v1/repos/SanDisk/marketplace-extensions"
@@ -717,11 +800,16 @@ release_all() {
 changed_extensions=()
 build_targets=()
 publish_targets=()
+standalone_build_targets=()
+standalone_publish_targets=()
 for dir in "${extensions[@]}"; do
   h="$(extension_hash "$dir")"
   old="$(hash_for "$dir")"
   if [ "$h" != "$old" ]; then
     changed_extensions+=("$dir")
+  fi
+  if [ "$want_publish" -eq 1 ] && [ "$h" != "$(publish_hash_for "$dir")" ]; then
+    publish_targets+=("$dir")
   fi
 done
 
@@ -746,8 +834,42 @@ for dir in "${extensions[@]}"; do
   fi
 done
 
-if [ "$want_publish" -eq 1 ]; then
-  publish_targets=("${changed_extensions[@]}")
+for dir in "${standalone_extensions[@]}"; do
+  h="$(extension_hash "$dir")"
+  meta="$(standalone_meta "$dir")"
+  IFS=$'\t' read -r ext_id version <<< "$meta" || true
+  needs=0
+  if [ "$layout_missing" -eq 1 ]; then
+    needs=1
+  elif [ "$h" != "$(hash_for "$dir")" ]; then
+    needs=1
+  elif [ -z "$ext_id" ] || [ -z "$version" ] || [ ! -f "build/$ext_id/$version/${ext_id}-v${version}.js" ]; then
+    needs=1
+  fi
+  if [ "$needs" -eq 1 ]; then
+    standalone_build_targets+=("$dir")
+  fi
+  if [ "$want_publish" -eq 1 ] && [ "$h" != "$(publish_hash_for "$dir")" ]; then
+    standalone_publish_targets+=("$dir")
+  fi
+done
+
+if [ "$want_force" -eq 1 ]; then
+  if [ -n "$force_target" ]; then
+    if [[ " ${extensions[*]-} " == *" $force_target "* ]]; then
+      publish_targets=("$force_target")
+      standalone_publish_targets=()
+    elif [[ " ${standalone_extensions[*]-} " == *" $force_target "* ]]; then
+      publish_targets=()
+      standalone_publish_targets=("$force_target")
+    else
+      echo "error: unknown extension for --force: $force_target" >&2
+      exit 2
+    fi
+  else
+    publish_targets=("${extensions[@]}")
+    standalone_publish_targets=("${standalone_extensions[@]}")
+  fi
 fi
 
 load_rotur_credentials

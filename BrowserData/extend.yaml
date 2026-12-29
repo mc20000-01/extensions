@@ -1,0 +1,177 @@
+name: "browser data"
+version: "0.1.0"
+description: "Read-only live window, screen, navigator, connection, media, time, page and battery values."
+author: "sandisk/mc20000 jamie@sdisk.us"
+license: "Apache-2.0"
+
+entryPoint: "src/index.js"
+outputPath: "dist/extension.js"
+
+pack:
+  include:
+    - "ext"
+    - "manifest.json"
+
+extension:
+  id: "browserdata"
+  name: "browser data"
+  className: "BrowserDataExtension"
+  color1: "#8661c1"
+  color2: "#a27cc4"
+  color3: "#efbcd5"
+  isUnsandboxed: true
+  menus:
+    windowMetrics:
+      acceptReporters: true
+      items:
+        - "innerWidth"
+        - "innerHeight"
+        - "outerWidth"
+        - "outerHeight"
+        - "devicePixelRatio"
+        - "visualViewportWidth"
+        - "visualViewportHeight"
+    screenMetrics:
+      acceptReporters: true
+      items:
+        - "width"
+        - "height"
+        - "availWidth"
+        - "availHeight"
+        - "colorDepth"
+    navigatorText:
+      acceptReporters: true
+      items:
+        - "language"
+        - "languages"
+        - "platform"
+        - "userAgent"
+    navigatorNumber:
+      acceptReporters: true
+      items:
+        - "hardwareConcurrency"
+        - "deviceMemory"
+        - "maxTouchPoints"
+    connectionNumbers:
+      acceptReporters: true
+      items:
+        - "downlink"
+        - "rtt"
+    batteryNumbers:
+      acceptReporters: true
+      items:
+        - "level"
+        - "chargingTime"
+        - "dischargingTime"
+
+blocks:
+  - blockType: label
+    text: "Window"
+  - opcode: windowMetric
+    blockType: reporter
+    text: "window [METRIC]"
+    arguments:
+      METRIC:
+        type: string
+        menu: windowMetrics
+        defaultValue: "innerWidth"
+  - opcode: screenMetric
+    blockType: reporter
+    text: "screen [METRIC]"
+    arguments:
+      METRIC:
+        type: string
+        menu: screenMetrics
+        defaultValue: "width"
+  - opcode: screenOrientation
+    blockType: reporter
+    text: "screen orientation type"
+  - blockType: label
+    text: "Navigator"
+  - opcode: navigatorText
+    blockType: reporter
+    text: "navigator [PROPERTY]"
+    arguments:
+      PROPERTY:
+        type: string
+        menu: navigatorText
+        defaultValue: "language"
+  - opcode: navigatorNumber
+    blockType: reporter
+    text: "navigator [PROPERTY]"
+    arguments:
+      PROPERTY:
+        type: string
+        menu: navigatorNumber
+        defaultValue: "hardwareConcurrency"
+  - opcode: isOnline
+    blockType: boolean
+    text: "online?"
+  - blockType: label
+    text: "Connection"
+  - opcode: connectionEffectiveType
+    blockType: reporter
+    text: "connection effective type"
+  - opcode: connectionNumber
+    blockType: reporter
+    text: "connection [PROPERTY]"
+    arguments:
+      PROPERTY:
+        type: string
+        menu: connectionNumbers
+        defaultValue: "downlink"
+  - opcode: isSaveData
+    blockType: boolean
+    text: "save data?"
+  - blockType: label
+    text: "Media queries"
+  - opcode: isDarkMode
+    blockType: boolean
+    text: "dark mode?"
+  - opcode: isReducedMotion
+    blockType: boolean
+    text: "reduced motion?"
+  - opcode: isTouch
+    blockType: boolean
+    text: "touch?"
+  - opcode: isCoarsePointer
+    blockType: boolean
+    text: "coarse pointer?"
+  - opcode: isFinePointer
+    blockType: boolean
+    text: "fine pointer?"
+  - blockType: label
+    text: "Time and page"
+  - opcode: timeZone
+    blockType: reporter
+    text: "time zone"
+  - opcode: performanceNow
+    blockType: reporter
+    text: "performance.now (ms)"
+  - opcode: visibilityState
+    blockType: reporter
+    text: "visibility state"
+  - opcode: isHidden
+    blockType: boolean
+    text: "page hidden?"
+  - opcode: isFullscreen
+    blockType: boolean
+    text: "fullscreen?"
+  - blockType: label
+    text: "Battery"
+  - opcode: batteryNumber
+    blockType: reporter
+    text: "battery [PROPERTY]"
+    arguments:
+      PROPERTY:
+        type: string
+        menu: batteryNumbers
+        defaultValue: "level"
+  - opcode: isBatteryCharging
+    blockType: boolean
+    text: "battery charging?"
+  - blockType: label
+    text: "Cache"
+  - opcode: refreshBrowserData
+    blockType: command
+    text: "refresh browser data"

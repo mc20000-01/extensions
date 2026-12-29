@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "build:standalone": "node scripts/build.mjs"
+    "build:standalone": "node scripts/build.mjs",
+    "publish:standalone": "extend publish --config extend.yaml"
   }
 }

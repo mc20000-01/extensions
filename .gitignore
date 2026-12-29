@@ -158,5 +158,6 @@ rotur-credentials*
 *.token
 *.secret
 
-# extension build hashes (local cache)
+# extension build and publish hashes (local cache)
 .build-hashes
+.publish-hashes
