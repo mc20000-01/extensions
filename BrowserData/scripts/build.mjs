@@ -40,7 +40,7 @@ const single = [
   "",
 ].join("\n");
 
-writeFileSync(join(root, "browserData.js"), single, "utf8");
+writeFileSync(join(root, "browserData-latest.js"), single, "utf8");
 
 const htmlPath = join(root, "index.html");
 let html = readFileSync(htmlPath, "utf8");
@@ -55,4 +55,4 @@ const block = [
 html = html.replace(markerPattern, () => block);
 writeFileSync(htmlPath, html, "utf8");
 
-console.log(`Built browserData.js (${single.length} bytes) and embedded ${json.length} source bytes in index.html`);
+console.log(`Built browserData-latest.js (${single.length} bytes) and embedded ${json.length} source bytes in index.html`);
