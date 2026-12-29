@@ -1,0 +1,1166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#000000" />
+    <title>browser data — MistWarp extension</title>
+    <style>
+      :root {
+        --sand-canvas: #000000;
+        --sand-surface: #0c0c0e;
+        --sand-surface-hover: #18181c;
+        --sand-elevated: #131316;
+        --sand-border-subtle: #16161a;
+        --sand-border-default: #24242a;
+        --sand-border-hover: #33333d;
+        --sand-text-primary: #ffffff;
+        --sand-text-secondary: #9a9aa3;
+        --sand-text-muted: #85858f;
+        --sand-petal: #efbcd5;
+        --sand-lavender: #a27cc4;
+        --sand-purple: #8661c1;
+        --sand-mint: #bcefd5;
+        --sand-sky: #bcd5ef;
+        --sand-butter: #efdfbc;
+        --theme-primary: #efbcd5;
+        --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        color-scheme: dark;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(900px 480px at 86% -12%, rgba(162, 124, 196, 0.16), transparent 64%),
+          var(--sand-canvas);
+        background-attachment: fixed;
+        color: var(--sand-text-primary);
+        font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      ::selection {
+        background: rgba(162, 124, 196, 0.35);
+        color: var(--sand-text-primary);
+      }
+
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: #000000;
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: #222228;
+        border-radius: 12px;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background: #34343e;
+      }
+
+      .page {
+        width: min(100% - 32px, 1180px);
+        margin: 0 auto;
+        padding: 44px 0 48px;
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 460px);
+        gap: 28px;
+        align-items: end;
+        margin-bottom: 28px;
+      }
+
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: var(--sand-text-secondary);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .hero h1 {
+        margin: 18px 0 14px;
+        font-size: clamp(2.7rem, 6vw, 4.6rem);
+        font-weight: 800;
+        letter-spacing: -0.055em;
+        line-height: 0.95;
+      }
+
+      .lede {
+        max-width: 58ch;
+        margin: 0;
+        color: var(--sand-text-secondary);
+        font-size: 15px;
+      }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 20px;
+      }
+
+      .sand-card {
+        padding: 20px;
+        border: 1px solid var(--sand-border-subtle);
+        border-radius: 12px;
+        background-color: var(--sand-surface);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 12px 32px -28px rgba(0, 0, 0, 0.95);
+      }
+
+      .sand-icon-box {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        flex-shrink: 0;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        background-color: var(--sand-elevated);
+        color: var(--sand-text-secondary);
+      }
+
+      .sand-icon-box svg {
+        width: 19px;
+        height: 19px;
+      }
+
+      .sand-icon-box.petal {
+        background: rgba(239, 188, 213, 0.14);
+        color: var(--sand-petal);
+      }
+
+      .sand-icon-box.lavender {
+        background: rgba(162, 124, 196, 0.16);
+        color: var(--sand-lavender);
+      }
+
+      .sand-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 9px;
+        border: 1px solid var(--sand-border-default);
+        border-radius: 12px;
+        background: var(--sand-surface);
+        color: var(--sand-text-secondary);
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.2;
+        white-space: nowrap;
+      }
+
+      .sand-badge svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .sand-badge.live {
+        border-color: rgba(188, 239, 213, 0.24);
+        color: var(--sand-mint);
+      }
+
+      .live-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 12px;
+        background: var(--sand-mint);
+        box-shadow: 0 0 0 3px rgba(188, 239, 213, 0.12);
+        animation: sandPulse 2s ease-in-out infinite;
+      }
+
+      @keyframes sandPulse {
+        50% {
+          opacity: 0.45;
+          box-shadow: 0 0 0 5px rgba(188, 239, 213, 0.04);
+        }
+      }
+
+      .download-card {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .download-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+      }
+
+      .download-head h2,
+      .section-head h2 {
+        margin: 0 0 4px;
+        font-size: 16px;
+        letter-spacing: -0.02em;
+      }
+
+      .download-head p,
+      .section-head p {
+        margin: 0;
+        color: var(--sand-text-secondary);
+        font-size: 12.5px;
+      }
+
+      .actions {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 10px;
+      }
+
+      .sand-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 11px 14px;
+        border: 1px solid var(--sand-border-default);
+        border-radius: 12px;
+        background: var(--sand-surface);
+        color: var(--sand-text-secondary);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.1;
+        cursor: pointer;
+        transition:
+          background-color 0.16s ease,
+          border-color 0.16s ease,
+          color 0.16s ease,
+          filter 0.16s ease,
+          transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+
+      .sand-btn svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+      }
+
+      .sand-btn:hover {
+        background: var(--sand-surface-hover);
+        border-color: var(--sand-border-hover);
+        color: var(--sand-text-primary);
+      }
+
+      .sand-btn:active {
+        transform: scale(0.97);
+      }
+
+      .sand-btn:focus-visible {
+        outline: 2px solid var(--sand-sky);
+        outline-offset: 2px;
+      }
+
+      .sand-btn--primary {
+        border-color: transparent;
+        background: var(--theme-primary);
+        color: #14121a;
+      }
+
+      .sand-btn--primary:hover {
+        background: var(--theme-primary);
+        color: #14121a;
+        filter: brightness(1.06);
+      }
+
+      .status {
+        min-height: 1.5em;
+        margin: 0;
+        padding-top: 12px;
+        border-top: 1px solid var(--sand-border-subtle);
+        color: var(--sand-text-muted);
+        font-family: var(--mono);
+        font-size: 11.5px;
+        line-height: 1.5;
+      }
+
+      .status.is-error {
+        color: var(--sand-petal);
+      }
+
+      .table-card {
+        padding: 20px;
+      }
+
+      .section-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 16px;
+      }
+
+      .section-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .sand-btn--sm {
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+
+      .sand-btn--sm svg {
+        width: 14px;
+        height: 14px;
+      }
+
+      .sand-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid var(--sand-border-subtle);
+        border-radius: 12px;
+        background: var(--sand-surface);
+      }
+
+      .sand-table {
+        width: 100%;
+        min-width: 600px;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      .sand-table th,
+      .sand-table td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--sand-border-subtle);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      .sand-table th {
+        background: var(--sand-surface);
+        color: var(--sand-text-secondary);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .sand-table th:first-child,
+      .sand-table td:first-child {
+        width: 46%;
+      }
+
+      .sand-table tbody tr:not(.group-row):hover {
+        background: var(--sand-surface-hover);
+      }
+
+      .sand-table tbody tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .group-row td {
+        padding: 15px 12px 8px;
+        border-bottom: 1px solid var(--sand-border-subtle);
+        background: var(--sand-canvas);
+        color: var(--sand-petal);
+        font-family: var(--mono);
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .key,
+      .val {
+        font-family: var(--mono);
+        font-size: 12.5px;
+        overflow-wrap: anywhere;
+      }
+
+      .key {
+        color: var(--sand-text-secondary);
+      }
+
+      .val {
+        color: var(--sand-text-primary);
+      }
+
+      .val.is-number {
+        color: var(--sand-butter);
+      }
+
+      .val.is-string {
+        color: var(--sand-sky);
+      }
+
+      .val.is-true {
+        color: var(--sand-mint);
+      }
+
+      .val.is-false {
+        color: var(--sand-petal);
+      }
+
+      .val.is-missing {
+        color: var(--sand-text-muted);
+        font-style: italic;
+      }
+
+      .foot {
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid var(--sand-border-subtle);
+        color: var(--sand-text-muted);
+        font-size: 12px;
+      }
+
+      .foot p {
+        margin: 0;
+      }
+
+      .foot code {
+        color: var(--sand-text-secondary);
+        font-family: var(--mono);
+        font-size: 11.5px;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      @media (max-width: 920px) {
+        .hero {
+          grid-template-columns: 1fr;
+          align-items: start;
+        }
+
+        .download-card {
+          max-width: 580px;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .page {
+          padding-top: 28px;
+        }
+
+        .table-card,
+        .download-card {
+          padding: 16px;
+        }
+
+        .section-head {
+          flex-direction: column;
+        }
+
+        .meta {
+          gap: 6px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .live-dot {
+          animation: none;
+        }
+
+        .sand-btn {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="hero">
+        <div>
+          <div class="eyebrow">
+            <span class="sand-icon-box petal">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <rect width="18" height="18" x="3" y="3" rx="2" />
+                <path d="M3 9h18" />
+                <path d="M9 21V9" />
+              </svg>
+            </span>
+            <span>MistWarp extension</span>
+          </div>
+          <h1>browser data</h1>
+          <p class="lede">
+            Live window, screen, navigator, connection, media, time, page, and battery values.
+            Read-only. No permission prompts.
+          </p>
+          <div class="meta">
+            <span class="sand-badge">id: browserData</span>
+            <span class="sand-badge">read-only</span>
+            <span class="sand-badge live"><span class="live-dot" aria-hidden="true"></span>live</span>
+          </div>
+        </div>
+
+        <section class="sand-card download-card" aria-labelledby="downloadTitle">
+          <div class="download-head">
+            <span class="sand-icon-box lavender">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+                <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+                <path d="M12 18v-6" />
+                <path d="m9 15 3 3 3-3" />
+              </svg>
+            </span>
+            <div>
+              <h2 id="downloadTitle">Take it with you</h2>
+              <p>Both bundles are built in your browser. No network calls.</p>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="button" class="sand-btn sand-btn--primary" id="downloadSingle">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+                <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+                <path d="M12 18v-6" />
+                <path d="m9 15 3 3 3-3" />
+              </svg>
+              <span>Download single file</span>
+            </button>
+            <button type="button" class="sand-btn" id="downloadMulti">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="15" cy="19" r="2" />
+                <path d="M20.9 19.8A2 2 0 0 0 22 18V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 1 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h5.1" />
+                <path d="M15 11v-1" />
+                <path d="M15 17v-2" />
+              </svg>
+              <span>Download multi-file</span>
+            </button>
+          </div>
+          <p class="status" id="downloadStatus" role="status" aria-live="polite">Ready. Files stay on this device.</p>
+        </section>
+      </header>
+
+      <section class="sand-card table-card" aria-labelledby="tableTitle">
+        <div class="section-head">
+          <div>
+            <h2 id="tableTitle">Live values</h2>
+            <p>Re-read every frame and on resize. Missing APIs are marked unavailable.</p>
+          </div>
+          <div class="section-actions">
+            <button type="button" class="sand-btn sand-btn--sm" id="refreshTable">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+                <path d="M21 3v5h-5" />
+                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+                <path d="M8 16H3v5" />
+              </svg>
+              <span>Refresh now</span>
+            </button>
+            <span class="sand-badge">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+                <path d="M21 3v5h-5" />
+                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+                <path d="M8 16H3v5" />
+              </svg>
+              updates every frame
+            </span>
+          </div>
+        </div>
+        <div class="sand-table-wrap" tabindex="0" role="region" aria-label="Live browser data table">
+          <table class="sand-table" id="dataTable">
+            <thead>
+              <tr>
+                <th scope="col">Value</th>
+                <th scope="col">Current</th>
+              </tr>
+            </thead>
+            <tbody id="dataBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <p>
+          Load <code>dist/extension.js</code> in MistWarp, or upload either download.
+          Extension id <code>browserData</code>.
+        </p>
+      </footer>
+    </main>
+
+    <!-- sources:start -->
+<script id="sources" type="application/json">{"utils":"(function (Scratch) {\n  \"use strict\";\n\n  const safeCall = (fn, fallback) => {\n    try {\n      const value = fn();\n      return value === undefined || value === null ? fallback : value;\n    } catch {\n      return fallback;\n    }\n  };\n\n  const finiteNumber = (value, fallback = 0) => {\n    const number = typeof value === \"number\" ? value : Number(value);\n    return Number.isFinite(number) ? number : fallback;\n  };\n\n  const safeString = (value, fallback = \"\") => {\n    if (typeof value === \"string\") return value;\n    if (value === undefined || value === null) return fallback;\n    try {\n      return String(value);\n    } catch {\n      return fallback;\n    }\n  };\n\n  const safeBoolean = (value) => value === true;\n\n  const mediaMatches = (env, query) =>\n    safeCall(() => {\n      if (!env || typeof env.matchMedia !== \"function\") return false;\n      const list = env.matchMedia(query);\n      return safeBoolean(list && list.matches);\n    }, false);\n\n  Scratch.extensions.browserDataUtils = {\n    safeCall,\n    finiteNumber,\n    safeString,\n    safeBoolean,\n    mediaMatches,\n  };\n})(Scratch);\n","data":"(function (Scratch) {\n  \"use strict\";\n\n  const { safeCall, finiteNumber, safeString, safeBoolean, mediaMatches } =\n    Scratch.extensions.browserDataUtils;\n\n  const defaults = {\n    innerWidth: 0,\n    innerHeight: 0,\n    outerWidth: 0,\n    outerHeight: 0,\n    devicePixelRatio: 0,\n    visualViewportWidth: 0,\n    visualViewportHeight: 0,\n    screenWidth: 0,\n    screenHeight: 0,\n    screenAvailWidth: 0,\n    screenAvailHeight: 0,\n    screenColorDepth: 0,\n    screenOrientation: \"\",\n    language: \"\",\n    languages: \"\",\n    platform: \"\",\n    userAgent: \"\",\n    hardwareConcurrency: 0,\n    deviceMemory: 0,\n    maxTouchPoints: 0,\n    onLine: false,\n    effectiveType: \"\",\n    downlink: 0,\n    rtt: 0,\n    saveData: false,\n    darkMode: false,\n    reducedMotion: false,\n    pointerCoarse: false,\n    pointerFine: false,\n    touch: false,\n    timeZone: \"\",\n    performanceNow: 0,\n    visibilityState: \"\",\n    hidden: false,\n    fullscreen: false,\n    batteryLevel: 0,\n    batteryCharging: false,\n    batteryChargingTime: 0,\n    batteryDischargingTime: 0,\n  };\n\n  const readSync = (env) => {\n    const root = env || {};\n    const nav = safeCall(() => root.navigator, null);\n    const scr = safeCall(() => root.screen, null);\n    const doc = safeCall(() => root.document, null);\n    const perf = safeCall(() => root.performance, null);\n    const viewport = safeCall(() => root.visualViewport, null);\n    const connection = nav\n      ? safeCall(() => nav.connection || nav.mozConnection || nav.webkitConnection, null)\n      : null;\n    const intl = safeCall(() => root.Intl, null) || (typeof Intl !== \"undefined\" ? Intl : null);\n    const languagesRaw = nav ? safeCall(() => nav.languages, null) : null;\n    const languages = Array.isArray(languagesRaw)\n      ? languagesRaw.map((item) => safeString(item, \"\")).join(\", \")\n      : safeString(languagesRaw, \"\");\n    const maxTouchPoints = nav ? finiteNumber(safeCall(() => nav.maxTouchPoints, 0), 0) : 0;\n    const pointerCoarse = mediaMatches(root, \"(pointer: coarse)\");\n    const pointerFine = mediaMatches(root, \"(pointer: fine)\");\n    const timeZone = intl\n      ? safeCall(() => safeString(new intl.DateTimeFormat().resolvedOptions().timeZone, \"\"), \"\")\n      : \"\";\n    const orientation = safeCall(\n      () => safeString(scr && scr.orientation && scr.orientation.type, \"\"),\n      \"\",\n    );\n    const now = perf ? safeCall(() => finiteNumber(perf.now(), 0), 0) : 0;\n    const fullscreen = doc\n      ? safeCall(\n          () => doc.fullscreenElement !== null && doc.fullscreenElement !== undefined,\n          false,\n        )\n      : false;\n\n    return {\n      innerWidth: finiteNumber(safeCall(() => root.innerWidth, 0), 0),\n      innerHeight: finiteNumber(safeCall(() => root.innerHeight, 0), 0),\n      outerWidth: finiteNumber(safeCall(() => root.outerWidth, 0), 0),\n      outerHeight: finiteNumber(safeCall(() => root.outerHeight, 0), 0),\n      devicePixelRatio: finiteNumber(safeCall(() => root.devicePixelRatio, 0), 0),\n      visualViewportWidth: finiteNumber(safeCall(() => viewport && viewport.width, 0), 0),\n      visualViewportHeight: finiteNumber(safeCall(() => viewport && viewport.height, 0), 0),\n      screenWidth: finiteNumber(safeCall(() => scr && scr.width, 0), 0),\n      screenHeight: finiteNumber(safeCall(() => scr && scr.height, 0), 0),\n      screenAvailWidth: finiteNumber(safeCall(() => scr && scr.availWidth, 0), 0),\n      screenAvailHeight: finiteNumber(safeCall(() => scr && scr.availHeight, 0), 0),\n      screenColorDepth: finiteNumber(safeCall(() => scr && scr.colorDepth, 0), 0),\n      screenOrientation: orientation,\n      language: nav ? safeString(safeCall(() => nav.language, \"\"), \"\") : \"\",\n      languages,\n      platform: nav ? safeString(safeCall(() => nav.platform, \"\"), \"\") : \"\",\n      userAgent: nav ? safeString(safeCall(() => nav.userAgent, \"\"), \"\") : \"\",\n      hardwareConcurrency: nav\n        ? finiteNumber(safeCall(() => nav.hardwareConcurrency, 0), 0)\n        : 0,\n      deviceMemory: nav ? finiteNumber(safeCall(() => nav.deviceMemory, 0), 0) : 0,\n      maxTouchPoints,\n      onLine: nav ? safeCall(() => safeBoolean(nav.onLine), false) : false,\n      effectiveType: connection\n        ? safeString(safeCall(() => connection.effectiveType, \"\"), \"\")\n        : \"\",\n      downlink: connection ? finiteNumber(safeCall(() => connection.downlink, 0), 0) : 0,\n      rtt: connection ? finiteNumber(safeCall(() => connection.rtt, 0), 0) : 0,\n      saveData: connection ? safeCall(() => safeBoolean(connection.saveData), false) : false,\n      darkMode: mediaMatches(root, \"(prefers-color-scheme: dark)\"),\n      reducedMotion: mediaMatches(root, \"(prefers-reduced-motion: reduce)\"),\n      pointerCoarse,\n      pointerFine,\n      touch: pointerCoarse || maxTouchPoints > 0,\n      timeZone,\n      performanceNow: now,\n      visibilityState: doc ? safeString(safeCall(() => doc.visibilityState, \"\"), \"\") : \"\",\n      hidden: doc ? safeCall(() => safeBoolean(doc.hidden), false) : false,\n      fullscreen,\n    };\n  };\n\n  const readBattery = (env) => {\n    const fallback = {\n      batteryLevel: 0,\n      batteryCharging: false,\n      batteryChargingTime: 0,\n      batteryDischargingTime: 0,\n    };\n    const nav = env ? safeCall(() => env.navigator, null) : null;\n    if (!nav) return Promise.resolve({ ...fallback });\n    const getBattery = safeCall(() => nav.getBattery, null);\n    if (typeof getBattery !== \"function\") return Promise.resolve({ ...fallback });\n    const pending = safeCall(() => getBattery.call(nav), null);\n    if (!pending || typeof pending.then !== \"function\") return Promise.resolve({ ...fallback });\n\n    return Promise.resolve(pending)\n      .then((battery) => {\n        if (!battery) return { ...fallback };\n        return {\n          batteryLevel: Math.min(\n            1,\n            Math.max(0, finiteNumber(safeCall(() => battery.level, 0), 0)),\n          ),\n          batteryCharging: safeCall(() => safeBoolean(battery.charging), false),\n          batteryChargingTime: finiteNumber(safeCall(() => battery.chargingTime, 0), 0),\n          batteryDischargingTime: finiteNumber(\n            safeCall(() => battery.dischargingTime, 0),\n            0,\n          ),\n        };\n      })\n      .catch(() => ({ ...fallback }));\n  };\n\n  Scratch.extensions.browserDataCore = { defaults, readSync, readBattery };\n})(Scratch);\n","index":"(function (Scratch) {\n  \"use strict\";\n\n  const extensions = Scratch.extensions;\n  if (!extensions || typeof extensions.register !== \"function\") return;\n\n  const core = extensions.browserDataCore;\n  if (!core) {\n    console.error(\"browser data: load ext/utils.js and ext/data.js before ext/index.js\");\n    return;\n  }\n\n  const { defaults, readSync, readBattery } = core;\n  const windowMetrics = [\n    \"innerWidth\",\n    \"innerHeight\",\n    \"outerWidth\",\n    \"outerHeight\",\n    \"devicePixelRatio\",\n    \"visualViewportWidth\",\n    \"visualViewportHeight\",\n  ];\n  const screenItems = [\"width\", \"height\", \"availWidth\", \"availHeight\", \"colorDepth\"];\n  const screenKeys = {\n    width: \"screenWidth\",\n    height: \"screenHeight\",\n    availWidth: \"screenAvailWidth\",\n    availHeight: \"screenAvailHeight\",\n    colorDepth: \"screenColorDepth\",\n  };\n  const navigatorTextItems = [\"language\", \"languages\", \"platform\", \"userAgent\"];\n  const navigatorNumberItems = [\"hardwareConcurrency\", \"deviceMemory\", \"maxTouchPoints\"];\n  const connectionItems = [\"downlink\", \"rtt\"];\n  const batteryItems = [\"level\", \"chargingTime\", \"dischargingTime\"];\n  const batteryKeys = {\n    level: \"batteryLevel\",\n    chargingTime: \"batteryChargingTime\",\n    dischargingTime: \"batteryDischargingTime\",\n  };\n\n  const pick = (value, allowed) =>\n    typeof value === \"string\" && allowed.includes(value) ? value : allowed[0];\n\n  const isLive = () => Boolean(extensions.unsandboxed);\n  let snapshot = null;\n\n  const readLive = () => {\n    if (!isLive()) return { ...defaults };\n    try {\n      return { ...defaults, ...readSync(globalThis) };\n    } catch {\n      return { ...defaults };\n    }\n  };\n\n  const valueOf = (key) => {\n    if (snapshot) return snapshot[key] === undefined ? defaults[key] : snapshot[key];\n    const values = readLive();\n    return values[key] === undefined ? defaults[key] : values[key];\n  };\n\n  const numeric = (key) => {\n    const value = valueOf(key);\n    return typeof value === \"number\" && Number.isFinite(value) ? value : 0;\n  };\n\n  const text = (key) => {\n    const value = valueOf(key);\n    return typeof value === \"string\" ? value : \"\";\n  };\n\n  const flag = (key) => valueOf(key) === true;\n\n  const batteryValue = (key) => {\n    if (snapshot) {\n      const cached = snapshot[key];\n      return typeof cached === \"number\" && Number.isFinite(cached) ? cached : 0;\n    }\n    if (!isLive()) return 0;\n    try {\n      return readBattery(globalThis)\n        .then((battery) =>\n          typeof battery[key] === \"number\" && Number.isFinite(battery[key])\n            ? battery[key]\n            : 0,\n        )\n        .catch(() => 0);\n    } catch {\n      return 0;\n    }\n  };\n\n  const batteryCharging = () => {\n    if (snapshot) return snapshot.batteryCharging === true;\n    if (!isLive()) return false;\n    try {\n      return readBattery(globalThis)\n        .then((battery) => battery.batteryCharging === true)\n        .catch(() => false);\n    } catch {\n      return false;\n    }\n  };\n\n  const refresh = () => {\n    const syncValues = readLive();\n    if (!isLive()) {\n      snapshot = { ...defaults, ...syncValues };\n      return;\n    }\n    try {\n      return readBattery(globalThis)\n        .then((battery) => {\n          snapshot = { ...defaults, ...syncValues, ...battery };\n        })\n        .catch(() => {\n          snapshot = { ...defaults, ...syncValues };\n        });\n    } catch {\n      snapshot = { ...defaults, ...syncValues };\n    }\n  };\n\n  class BrowserDataExtension {\n    getInfo() {\n      return {\n        id: \"browserData\",\n        name: \"browser data\",\n        color1: \"#8661c1\",\n        color2: \"#a27cc4\",\n        color3: \"#efbcd5\",\n        menus: {\n          windowMetrics: { acceptReporters: true, items: windowMetrics },\n          screenMetrics: { acceptReporters: true, items: screenItems },\n          navigatorText: { acceptReporters: true, items: navigatorTextItems },\n          navigatorNumber: { acceptReporters: true, items: navigatorNumberItems },\n          connectionNumbers: { acceptReporters: true, items: connectionItems },\n          batteryNumbers: { acceptReporters: true, items: batteryItems },\n        },\n        blocks: [\n          { blockType: Scratch.BlockType.LABEL, text: \"Window\" },\n          {\n            opcode: \"windowMetric\",\n            blockType: Scratch.BlockType.REPORTER,\n            text: \"window [METRIC]\",\n            arguments: {\n              METRIC: {\n                type: Scratch.ArgumentType.STRING,\n                menu: \"windowMetrics\",\n                defaultValue: \"innerWidth\",\n              },\n            },\n          },\n          {\n            opcode: \"screenMetric\",\n            blockType: Scratch.BlockType.REPORTER,\n            text: \"screen [METRIC]\",\n            arguments: {\n              METRIC: {\n                type: Scratch.ArgumentType.STRING,\n                menu: \"screenMetrics\",\n                defaultValue: \"width\",\n              },\n            },\n          },\n          {\n            opcode: \"screenOrientation\",\n            blockType: Scratch.BlockType.REPORTER,\n            text: \"screen orientation type\",\n          },\n          { blockType: Scratch.BlockType.LABEL, text: \"Navigator\" },\n          {\n            opcode: \"navigatorText\",\n            blockType: Scratch.BlockType.REPORTER,\n            text: \"navigator [PROPERTY]\",\n            arguments: {\n              PROPERTY: {\n                type: Scratch.ArgumentType.STRING,\n                menu: \"navigatorText\",\n                defaultValue: \"language\",\n              },\n            },\n          },\n          {\n            opcode: \"navigatorNumber\",\n            blockType: Scratch.BlockType.REPORTER,\n            text: \"navigator [PROPERTY]\",\n            arguments: {\n              PROPERTY: {\n                type: Scratch.ArgumentType.STRING,\n                menu: \"navigatorNumber\",\n                defaultValue: \"hardwareConcurrency\",\n              },\n            },\n          },\n          {\n            opcode: \"isOnline\",\n            blockType: Scratch.BlockType.BOOLEAN,\n            text: \"online?\",\n          },\n          { blockType: Scratch.BlockType.LABEL, text: \"Connection\" },\n          {\n            opcode: \"connectionEffectiveType\",\n            blockType: Scratch.BlockType.REPORTER,\n            text: \"connection effective type\",\n          },\n          {\n            opcode: \"connectionNumber\",\n            blockType: Scratch.BlockType.REPORTER,\n            text: \"connection [PROPERTY]\",\n            arguments: {\n              PROPERTY: {\n                type: Scratch.ArgumentType.STRING,\n                menu: \"connectionNumbers\",\n                defaultValue: \"downlink\",\n              },\n            },\n          },\n          {\n            opcode: \"isSaveData\",\n            blockType: Scratch.BlockType.BOOLEAN,\n            text: \"save data?\",\n          },\n          { blockType: Scratch.BlockType.LABEL, text: \"Media queries\" },\n          {\n            opcode: \"isDarkMode\",\n            blockType: Scratch.BlockType.BOOLEAN,\n            text: \"dark mode?\",\n          },\n          {\n            opcode: \"isReducedMotion\",\n            blockType: Scratch.BlockType.BOOLEAN,\n            text: \"reduced motion?\",\n          },\n          {\n            opcode: \"isTouch\",\n            blockType: Scratch.BlockType.BOOLEAN,\n            text: \"touch?\",\n          },\n          {\n            opcode: \"isCoarsePointer\",\n            blockType: Scratch.BlockType.BOOLEAN,\n            text: \"coarse pointer?\",\n          },\n          {\n            opcode: \"isFinePointer\",\n            blockType: Scratch.BlockType.BOOLEAN,\n            text: \"fine pointer?\",\n          },\n          { blockType: Scratch.BlockType.LABEL, text: \"Time and page\" },\n          {\n            opcode: \"timeZone\",\n            blockType: Scratch.BlockType.REPORTER,\n            text: \"time zone\",\n          },\n          {\n            opcode: \"performanceNow\",\n            blockType: Scratch.BlockType.REPORTER,\n            text: \"performance.now (ms)\",\n          },\n          {\n            opcode: \"visibilityState\",\n            blockType: Scratch.BlockType.REPORTER,\n            text: \"visibility state\",\n          },\n          {\n            opcode: \"isHidden\",\n            blockType: Scratch.BlockType.BOOLEAN,\n            text: \"page hidden?\",\n          },\n          {\n            opcode: \"isFullscreen\",\n            blockType: Scratch.BlockType.BOOLEAN,\n            text: \"fullscreen?\",\n          },\n          { blockType: Scratch.BlockType.LABEL, text: \"Battery\" },\n          {\n            opcode: \"batteryNumber\",\n            blockType: Scratch.BlockType.REPORTER,\n            text: \"battery [PROPERTY]\",\n            arguments: {\n              PROPERTY: {\n                type: Scratch.ArgumentType.STRING,\n                menu: \"batteryNumbers\",\n                defaultValue: \"level\",\n              },\n            },\n          },\n          {\n            opcode: \"isBatteryCharging\",\n            blockType: Scratch.BlockType.BOOLEAN,\n            text: \"battery charging?\",\n          },\n          { blockType: Scratch.BlockType.LABEL, text: \"Cache\" },\n          {\n            opcode: \"refreshBrowserData\",\n            blockType: Scratch.BlockType.COMMAND,\n            text: \"refresh browser data\",\n          },\n        ],\n      };\n    }\n\n    windowMetric(args) {\n      return numeric(pick(args && args.METRIC, windowMetrics));\n    }\n\n    screenMetric(args) {\n      return numeric(screenKeys[pick(args && args.METRIC, screenItems)]);\n    }\n\n    screenOrientation() {\n      return text(\"screenOrientation\");\n    }\n\n    navigatorText(args) {\n      return text(pick(args && args.PROPERTY, navigatorTextItems));\n    }\n\n    navigatorNumber(args) {\n      return numeric(pick(args && args.PROPERTY, navigatorNumberItems));\n    }\n\n    isOnline() {\n      return flag(\"onLine\");\n    }\n\n    connectionEffectiveType() {\n      return text(\"effectiveType\");\n    }\n\n    connectionNumber(args) {\n      return numeric(pick(args && args.PROPERTY, connectionItems));\n    }\n\n    isSaveData() {\n      return flag(\"saveData\");\n    }\n\n    isDarkMode() {\n      return flag(\"darkMode\");\n    }\n\n    isReducedMotion() {\n      return flag(\"reducedMotion\");\n    }\n\n    isTouch() {\n      return flag(\"touch\");\n    }\n\n    isCoarsePointer() {\n      return flag(\"pointerCoarse\");\n    }\n\n    isFinePointer() {\n      return flag(\"pointerFine\");\n    }\n\n    timeZone() {\n      return text(\"timeZone\");\n    }\n\n    performanceNow() {\n      return numeric(\"performanceNow\");\n    }\n\n    visibilityState() {\n      return text(\"visibilityState\");\n    }\n\n    isHidden() {\n      return flag(\"hidden\");\n    }\n\n    isFullscreen() {\n      return flag(\"fullscreen\");\n    }\n\n    batteryNumber(args) {\n      return batteryValue(batteryKeys[pick(args && args.PROPERTY, batteryItems)]);\n    }\n\n    isBatteryCharging() {\n      return batteryCharging();\n    }\n\n    refreshBrowserData() {\n      return refresh();\n    }\n  }\n\n  extensions.register(new BrowserDataExtension());\n})(Scratch);\n"}</script>
+<!-- sources:end -->
+
+    <script>
+      (function () {
+        "use strict";
+
+        const $ = (id) => document.getElementById(id);
+
+        const safe = (fn, fallback) => {
+          try {
+            const value = fn();
+            return value === undefined || value === null ? fallback : value;
+          } catch {
+            return fallback;
+          }
+        };
+
+        const finite = (value) => {
+          if (value === undefined || value === null || value === "") return undefined;
+          const number = typeof value === "number" ? value : Number(value);
+          return Number.isFinite(number) ? number : undefined;
+        };
+
+        const GROUPS = [
+          {
+            name: "Window",
+            rows: [
+              ["window.innerWidth", "innerWidth", "number"],
+              ["window.innerHeight", "innerHeight", "number"],
+              ["window.outerWidth", "outerWidth", "number"],
+              ["window.outerHeight", "outerHeight", "number"],
+              ["window.devicePixelRatio", "devicePixelRatio", "number"],
+              ["window.visualViewport.width", "visualViewportWidth", "number"],
+              ["window.visualViewport.height", "visualViewportHeight", "number"],
+            ],
+          },
+          {
+            name: "Screen",
+            rows: [
+              ["screen.width", "screenWidth", "number"],
+              ["screen.height", "screenHeight", "number"],
+              ["screen.availWidth", "screenAvailWidth", "number"],
+              ["screen.availHeight", "screenAvailHeight", "number"],
+              ["screen.colorDepth", "screenColorDepth", "number"],
+              ["screen.orientation.type", "screenOrientation", "string"],
+            ],
+          },
+          {
+            name: "Navigator",
+            rows: [
+              ["navigator.language", "language", "string"],
+              ["navigator.languages", "languages", "string"],
+              ["navigator.platform", "platform", "string"],
+              ["navigator.userAgent", "userAgent", "string"],
+              ["navigator.hardwareConcurrency", "hardwareConcurrency", "number"],
+              ["navigator.deviceMemory", "deviceMemory", "number"],
+              ["navigator.maxTouchPoints", "maxTouchPoints", "number"],
+              ["navigator.onLine", "onLine", "boolean"],
+            ],
+          },
+          {
+            name: "Connection",
+            rows: [
+              ["navigator.connection.effectiveType", "effectiveType", "string"],
+              ["navigator.connection.downlink", "downlink", "number"],
+              ["navigator.connection.rtt", "rtt", "number"],
+              ["navigator.connection.saveData", "saveData", "boolean"],
+            ],
+          },
+          {
+            name: "Media queries",
+            rows: [
+              ["prefers-color-scheme", "colorScheme", "string"],
+              ["prefers-reduced-motion", "reducedMotion", "string"],
+              ["pointer: coarse", "pointerCoarse", "boolean"],
+              ["pointer: fine", "pointerFine", "boolean"],
+              ["touch", "touch", "boolean"],
+            ],
+          },
+          {
+            name: "Time",
+            rows: [
+              ["Intl.DateTimeFormat().resolvedOptions().timeZone", "timeZone", "string"],
+              ["performance.now()", "performanceNow", "number"],
+              ["document.visibilityState", "visibilityState", "string"],
+            ],
+          },
+          {
+            name: "Document",
+            rows: [
+              ["document.hidden", "hidden", "boolean"],
+              ["document.fullscreenElement !== null", "fullscreen", "boolean"],
+            ],
+          },
+          {
+            name: "Battery (deprecated)",
+            rows: [
+              ["navigator.getBattery().level", "batteryLevel", "batteryLevel"],
+              ["navigator.getBattery().charging", "batteryCharging", "boolean"],
+              ["navigator.getBattery().chargingTime", "batteryChargingTime", "number"],
+              ["navigator.getBattery().dischargingTime", "batteryDischargingTime", "number"],
+            ],
+          },
+        ];
+
+        const tableRows = [];
+
+        const buildTable = () => {
+          const body = $("dataBody");
+          for (const group of GROUPS) {
+            const groupRow = document.createElement("tr");
+            groupRow.className = "group-row";
+            const groupCell = document.createElement("td");
+            groupCell.colSpan = 2;
+            groupCell.textContent = group.name;
+            groupRow.appendChild(groupCell);
+            body.appendChild(groupRow);
+
+            for (const [label, id, kind] of group.rows) {
+              const tr = document.createElement("tr");
+              const keyCell = document.createElement("td");
+              const key = document.createElement("code");
+              key.className = "key";
+              key.textContent = label;
+              keyCell.appendChild(key);
+              const valueCell = document.createElement("td");
+              const value = document.createElement("span");
+              value.className = "val";
+              value.textContent = "…";
+              valueCell.appendChild(value);
+              tr.append(keyCell, valueCell);
+              body.appendChild(tr);
+              tableRows.push({ id, kind, span: value, last: "" });
+            }
+          }
+        };
+
+        const battery = {
+          available: false,
+          level: undefined,
+          charging: undefined,
+          chargingTime: undefined,
+          dischargingTime: undefined,
+        };
+
+        const syncBattery = (info) => {
+          if (!info) return;
+          battery.available = true;
+          battery.level = safe(() => finite(info.level), undefined);
+          battery.charging = safe(() => (typeof info.charging === "boolean" ? info.charging : undefined), undefined);
+          battery.chargingTime = safe(() => finite(info.chargingTime), undefined);
+          battery.dischargingTime = safe(() => finite(info.dischargingTime), undefined);
+        };
+
+        const startBattery = (listen = true) => {
+          const nav = safe(() => navigator, null);
+          if (!nav || typeof nav.getBattery !== "function") return;
+          try {
+            const pending = nav.getBattery.call(nav);
+            if (!pending || typeof pending.then !== "function") return;
+            pending
+              .then((info) => {
+                syncBattery(info);
+                if (!listen) return;
+                for (const type of ["levelchange", "chargingchange", "chargingtimechange", "dischargingtimechange"]) {
+                  safe(() => {
+                    if (typeof info.addEventListener === "function") {
+                      info.addEventListener(type, () => syncBattery(info));
+                    }
+                  }, undefined);
+                }
+              })
+              .catch(() => {
+                battery.available = false;
+              });
+          } catch {
+            battery.available = false;
+          }
+        };
+
+        const readState = () => {
+          const nav = safe(() => navigator, null);
+          const scr = safe(() => screen, null);
+          const doc = safe(() => document, null);
+          const perf = safe(() => performance, null);
+          const viewport = safe(() => window.visualViewport, null);
+          const conn = nav ? safe(() => nav.connection || nav.mozConnection || nav.webkitConnection, null) : null;
+          const matchMediaFn = safe(() => window.matchMedia, null);
+          const mq = (query) => {
+            if (typeof matchMediaFn !== "function") return undefined;
+            return safe(() => matchMediaFn.call(window, query).matches === true, undefined);
+          };
+          const coarse = mq("(pointer: coarse)");
+          const fine = mq("(pointer: fine)");
+          const dark = mq("(prefers-color-scheme: dark)");
+          const reduce = mq("(prefers-reduced-motion: reduce)");
+          const touchPoints = nav ? safe(() => finite(nav.maxTouchPoints), undefined) : undefined;
+          const touch =
+            coarse === true || (typeof touchPoints === "number" && touchPoints > 0)
+              ? true
+              : coarse === false || typeof touchPoints === "number"
+                ? false
+                : undefined;
+          const languagesRaw = nav ? safe(() => nav.languages, null) : null;
+          const languages = Array.isArray(languagesRaw)
+            ? languagesRaw.map((item) => safe(() => String(item), "")).join(", ")
+            : typeof languagesRaw === "string"
+              ? languagesRaw
+              : undefined;
+          const timeZone = safe(() => Intl.DateTimeFormat().resolvedOptions().timeZone, undefined);
+          const now = perf ? safe(() => finite(perf.now()), undefined) : undefined;
+          const hidden =
+            doc && "hidden" in doc
+              ? safe(() => (typeof doc.hidden === "boolean" ? doc.hidden : undefined), undefined)
+              : undefined;
+          const fullscreen =
+            doc && "fullscreenElement" in doc
+              ? safe(() => doc.fullscreenElement !== null && doc.fullscreenElement !== undefined, undefined)
+              : undefined;
+
+          return {
+            innerWidth: safe(() => finite(window.innerWidth), undefined),
+            innerHeight: safe(() => finite(window.innerHeight), undefined),
+            outerWidth: safe(() => finite(window.outerWidth), undefined),
+            outerHeight: safe(() => finite(window.outerHeight), undefined),
+            devicePixelRatio: safe(() => finite(window.devicePixelRatio), undefined),
+            visualViewportWidth: viewport ? safe(() => finite(viewport.width), undefined) : undefined,
+            visualViewportHeight: viewport ? safe(() => finite(viewport.height), undefined) : undefined,
+            screenWidth: scr ? safe(() => finite(scr.width), undefined) : undefined,
+            screenHeight: scr ? safe(() => finite(scr.height), undefined) : undefined,
+            screenAvailWidth: scr ? safe(() => finite(scr.availWidth), undefined) : undefined,
+            screenAvailHeight: scr ? safe(() => finite(scr.availHeight), undefined) : undefined,
+            screenColorDepth: scr ? safe(() => finite(scr.colorDepth), undefined) : undefined,
+            screenOrientation: scr
+              ? safe(() => (typeof scr.orientation.type === "string" ? scr.orientation.type : undefined), undefined)
+              : undefined,
+            language: nav
+              ? safe(() => (typeof nav.language === "string" ? nav.language : undefined), undefined)
+              : undefined,
+            languages,
+            platform: nav
+              ? safe(() => (typeof nav.platform === "string" ? nav.platform : undefined), undefined)
+              : undefined,
+            userAgent: nav
+              ? safe(() => (typeof nav.userAgent === "string" ? nav.userAgent : undefined), undefined)
+              : undefined,
+            hardwareConcurrency: nav ? safe(() => finite(nav.hardwareConcurrency), undefined) : undefined,
+            deviceMemory: nav ? safe(() => finite(nav.deviceMemory), undefined) : undefined,
+            maxTouchPoints: touchPoints,
+            onLine: nav
+              ? safe(() => (typeof nav.onLine === "boolean" ? nav.onLine : undefined), undefined)
+              : undefined,
+            effectiveType: conn
+              ? safe(() => (typeof conn.effectiveType === "string" ? conn.effectiveType : undefined), undefined)
+              : undefined,
+            downlink: conn ? safe(() => finite(conn.downlink), undefined) : undefined,
+            rtt: conn ? safe(() => finite(conn.rtt), undefined) : undefined,
+            saveData: conn
+              ? safe(() => (typeof conn.saveData === "boolean" ? conn.saveData : undefined), undefined)
+              : undefined,
+            colorScheme: dark === undefined ? undefined : dark ? "dark" : "light",
+            reducedMotion: reduce === undefined ? undefined : reduce ? "reduce" : "no-preference",
+            pointerCoarse: coarse,
+            pointerFine: fine,
+            touch,
+            timeZone: safe(() => (typeof timeZone === "string" ? timeZone : undefined), undefined),
+            performanceNow: typeof now === "number" ? Number(now.toFixed(2)) : undefined,
+            visibilityState: doc
+              ? safe(() => (typeof doc.visibilityState === "string" ? doc.visibilityState : undefined), undefined)
+              : undefined,
+            hidden,
+            fullscreen,
+            batteryLevel: battery.available ? finite(battery.level) : undefined,
+            batteryCharging:
+              battery.available && typeof battery.charging === "boolean" ? battery.charging : undefined,
+            batteryChargingTime: battery.available ? finite(battery.chargingTime) : undefined,
+            batteryDischargingTime: battery.available ? finite(battery.dischargingTime) : undefined,
+          };
+        };
+
+        const formatState = (value, kind) => {
+          if (value === undefined || value === null) return { text: "unavailable", cls: "is-missing" };
+          if (kind === "boolean") {
+            return { text: value ? "true" : "false", cls: value ? "is-true" : "is-false" };
+          }
+          if (kind === "number") {
+            return { text: String(value), cls: "is-number" };
+          }
+          if (kind === "batteryLevel") {
+            const level = finite(value);
+            if (level === undefined) return { text: "unavailable", cls: "is-missing" };
+            return { text: `${level.toFixed(2)} (${Math.round(level * 100)}%)`, cls: "is-number" };
+          }
+          const text = String(value);
+          return { text: text === "" ? '""' : text, cls: "is-string" };
+        };
+
+        const updateTable = () => {
+          const state = readState();
+          for (const row of tableRows) {
+            const view = formatState(state[row.id], row.kind);
+            const signature = `${view.cls}\u0000${view.text}`;
+            if (signature === row.last) continue;
+            row.last = signature;
+            row.span.className = `val ${view.cls}`;
+            row.span.textContent = view.text;
+          }
+        };
+
+        const crcTable = (() => {
+          const table = new Uint32Array(256);
+          for (let n = 0; n < 256; n += 1) {
+            let c = n;
+            for (let k = 0; k < 8; k += 1) {
+              c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+            }
+            table[n] = c >>> 0;
+          }
+          return table;
+        })();
+
+        const crc32 = (bytes) => {
+          let crc = 0xffffffff;
+          for (let i = 0; i < bytes.length; i += 1) {
+            crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+          }
+          return (crc ^ 0xffffffff) >>> 0;
+        };
+
+        const u16 = (value) => [value & 0xff, (value >>> 8) & 0xff];
+        const u32 = (value) => [
+          value & 0xff,
+          (value >>> 8) & 0xff,
+          (value >>> 16) & 0xff,
+          (value >>> 24) & 0xff,
+        ];
+
+        const dosDateTime = (date = new Date()) => ({
+          time:
+            ((date.getHours() & 0x1f) << 11) |
+            ((date.getMinutes() & 0x3f) << 5) |
+            (Math.floor(date.getSeconds() / 2) & 0x1f),
+          date:
+            (((Math.max(1980, date.getFullYear()) - 1980) & 0x7f) << 9) |
+            (((date.getMonth() + 1) & 0x0f) << 5) |
+            (date.getDate() & 0x1f),
+        });
+
+        const buildZip = (files) => {
+          const encoder = new TextEncoder();
+          const stamp = dosDateTime();
+          const chunks = [];
+          const central = [];
+          let offset = 0;
+
+          for (const [name, content] of files) {
+            const nameBytes = encoder.encode(name);
+            const dataBytes = typeof content === "string" ? encoder.encode(content) : content;
+            const crc = crc32(dataBytes);
+            const local = new Uint8Array([
+              ...u32(0x04034b50),
+              ...u16(20),
+              ...u16(0x0800),
+              ...u16(0),
+              ...u16(stamp.time),
+              ...u16(stamp.date),
+              ...u32(crc),
+              ...u32(dataBytes.length),
+              ...u32(dataBytes.length),
+              ...u16(nameBytes.length),
+              ...u16(0),
+            ]);
+            chunks.push(local, nameBytes, dataBytes);
+            central.push(
+              new Uint8Array([
+                ...u32(0x02014b50),
+                ...u16(20),
+                ...u16(20),
+                ...u16(0x0800),
+                ...u16(0),
+                ...u16(stamp.time),
+                ...u16(stamp.date),
+                ...u32(crc),
+                ...u32(dataBytes.length),
+                ...u32(dataBytes.length),
+                ...u16(nameBytes.length),
+                ...u16(0),
+                ...u16(0),
+                ...u16(0),
+                ...u16(0),
+                ...u32(0),
+                ...u32(offset),
+              ]),
+              nameBytes,
+            );
+            offset += local.length + nameBytes.length + dataBytes.length;
+          }
+
+          const centralStart = offset;
+          let centralSize = 0;
+          for (const part of central) {
+            chunks.push(part);
+            centralSize += part.length;
+          }
+          chunks.push(
+            new Uint8Array([
+              ...u32(0x06054b50),
+              ...u16(0),
+              ...u16(0),
+              ...u16(files.length),
+              ...u16(files.length),
+              ...u32(centralSize),
+              ...u32(centralStart),
+              ...u16(0),
+            ]),
+          );
+          return new Blob(chunks, { type: "application/zip" });
+        };
+
+        let sources = {};
+        try {
+          sources = JSON.parse($("sources").textContent || "{}");
+        } catch {
+          sources = {};
+        }
+
+        const andWrap = (source) => {
+          const text = String(source || "").replace(/\r\n/g, "\n");
+          const marker = '"use strict";';
+          const start = text.indexOf(marker);
+          const end = text.lastIndexOf("})(Scratch);");
+          if (start === -1 || end === -1) throw new Error("Extension source is missing its wrapper.");
+          return text.slice(start + marker.length, end).trim();
+        };
+
+        const indent = (text, spaces) =>
+          text
+            .split("\n")
+            .map((line) => (line ? " ".repeat(spaces) + line : line))
+            .join("\n");
+
+        const buildSingleSource = () => {
+          if (!sources.utils || !sources.data || !sources.index) {
+            throw new Error("Extension source is not embedded in this page.");
+          }
+          const [utilsBody, dataBody, indexBody] = [sources.utils, sources.data, sources.index].map(andWrap);
+          const body = [
+            indent(utilsBody, 2),
+            "",
+            "  {",
+            indent(dataBody, 4),
+            "  }",
+            "",
+            "  {",
+            indent(indexBody, 4),
+            "  }",
+          ].join("\n");
+          return `(function (Scratch) {\n  "use strict";\n\n${body}\n})(Scratch);\n`;
+        };
+
+        const buildManifest = () =>
+          `${JSON.stringify(
+            {
+              id: "browserData",
+              name: "browser data",
+              version: "0.1.0",
+              entry: "ext/index.js",
+              type: "classic",
+              loadOrder: ["ext/utils.js", "ext/data.js", "ext/index.js"],
+              files: ["ext/utils.js", "ext/data.js", "ext/index.js", "manifest.json"],
+            },
+            null,
+            2,
+          )}\n`;
+
+        const downloadBlob = (filename, blob) => {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = filename;
+          link.rel = "noopener";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+
+        const setStatus = (message, ok = true) => {
+          const status = $("downloadStatus");
+          status.textContent = message;
+          status.classList.toggle("is-error", !ok);
+        };
+
+        $("downloadSingle").addEventListener("click", () => {
+          try {
+            const source = buildSingleSource();
+            downloadBlob(
+              "browserData.js",
+              new Blob([source], { type: "text/javascript;charset=utf-8" }),
+            );
+            setStatus("Saved browserData.js. Load it in MistWarp as a custom extension.");
+          } catch (error) {
+            setStatus(`Could not build browserData.js: ${error.message}`, false);
+          }
+        });
+
+        $("downloadMulti").addEventListener("click", () => {
+          try {
+            if (!sources.utils || !sources.data || !sources.index) {
+              throw new Error("Extension source is not embedded in this page.");
+            }
+            const zip = buildZip([
+              ["ext/index.js", sources.index],
+              ["ext/data.js", sources.data],
+              ["ext/utils.js", sources.utils],
+              ["manifest.json", buildManifest()],
+            ]);
+            downloadBlob("browserData.zip", zip);
+            setStatus("Saved browserData.zip. Load ext/utils.js, then ext/data.js, then ext/index.js.");
+          } catch (error) {
+            setStatus(`Could not build browserData.zip: ${error.message}`, false);
+          }
+        });
+
+        $("refreshTable").addEventListener("click", () => {
+          updateTable();
+          startBattery(false);
+        });
+
+        buildTable();
+        startBattery();
+        updateTable();
+
+        if (typeof requestAnimationFrame === "function") {
+          const frame = () => {
+            updateTable();
+            requestAnimationFrame(frame);
+          };
+          requestAnimationFrame(frame);
+        } else {
+          setInterval(updateTable, 250);
+        }
+
+        window.addEventListener("resize", updateTable, { passive: true });
+        window.addEventListener("orientationchange", updateTable, { passive: true });
+        const visualViewport = safe(() => window.visualViewport, null);
+        if (visualViewport && typeof visualViewport.addEventListener === "function") {
+          visualViewport.addEventListener("resize", updateTable, { passive: true });
+        }
+      })();
+    </script>
+  </body>
+</html>

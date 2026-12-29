@@ -1,0 +1,18 @@
+{
+  "id": "browserData",
+  "name": "browser data",
+  "version": "0.1.0",
+  "entry": "ext/index.js",
+  "type": "classic",
+  "loadOrder": [
+    "ext/utils.js",
+    "ext/data.js",
+    "ext/index.js"
+  ],
+  "files": [
+    "ext/utils.js",
+    "ext/data.js",
+    "ext/index.js",
+    "manifest.json"
+  ]
+}
