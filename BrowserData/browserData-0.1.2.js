@@ -1,7 +1,7 @@
 (function (Scratch) {
   "use strict";
 
-  const DOWNLOADS_URL = "https://twexts.sdisk.us/downloads";
+  const DOWNLOADS_URL = "https://marketplace.sdisk.us/@sandisk/browserdata";
 
     const safeCall = (fn, fallback) => {
       try {

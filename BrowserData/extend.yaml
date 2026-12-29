@@ -1,5 +1,5 @@
 name: "browser data"
-version: "0.1.1"
+version: "0.1.2"
 description: "Read-only live window, screen, navigator, connection, media, time, page and battery values."
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
