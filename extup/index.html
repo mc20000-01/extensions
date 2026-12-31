@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>extup</title>
+    <style>
+      body { max-width: 900px; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif; background: #111; color: #eee; }
+      a { color: #6cf; }
+      .panel { border: 1px solid #333; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+      input[type=file] { margin: .5rem 0 1rem; }
+      button { background: #2a2a2a; color: #eee; border: 1px solid #444; border-radius: 6px; padding: .6rem 1rem; cursor: pointer; }
+      button:disabled { opacity: .5; cursor: default; }
+      pre { overflow: auto; padding: 1rem; border: 1px solid #333; border-radius: 8px; white-space: pre-wrap; }
+      .muted { color: #999; }
+      code { color: #cde; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>extup</h1>
+      <p class="muted">Update extension URLs in a project zip’s <code>project.json</code>, then download a new zip.</p>
+    </header>
+
+    <main>
+      <div class="panel">
+        <label for="zip"><strong>Project zip / .sb3</strong></label><br />
+        <input id="zip" type="file" accept=".zip,.sb3,application/zip,application/x.scratch.sb3" />
+        <div>
+          <button id="run" disabled>Update and download</button>
+        </div>
+        <p class="muted">Known exts.sdisk.us marketplace extensions are remapped to their latest download URL.</p>
+      </div>
+
+      <div class="panel">
+        <strong>Log</strong>
+        <pre id="log">Choose a zip file.</pre>
+      </div>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script>
+      const KNOWN = [{"id": "advancedtimers", "name": "Advanced Timers"}, {"id": "asmblocks", "name": "AsmBlocks"}, {"id": "assets", "name": "Assets"}, {"id": "browserdata", "name": "browser data"}, {"id": "commentblocks", "name": "Comment Blocks"}, {"id": "drivevfs", "name": "Drive VFS"}, {"id": "fetch", "name": "Fetch"}, {"id": "moremaths", "name": "More Maths"}, {"id": "optomisedblocks", "name": "Optimised Blocks"}, {"id": "pentablet", "name": "Pens and Tablets"}, {"id": "sandui", "name": "SandUI"}, {"id": "sensecolor", "name": "Sense Color"}, {"id": "terminalbridge", "name": "Terminal Bridge"}, {"id": "vmtools", "name": "VM Tools"}];
+      const byId = new Map(KNOWN.map(e => [e.id.toLowerCase(), e]));
+      const latestUrl = (id) => `https://marketplace.sdisk.us/api/v1/@sandisk/${id}/versions/latest/download`;
+
+      const fileInput = document.getElementById('zip');
+      const run = document.getElementById('run');
+      const logEl = document.getElementById('log');
+      const log = (...parts) => { logEl.textContent += parts.join(' ') + '\n'; };
+      const resetLog = (msg) => { logEl.textContent = msg + '\n'; };
+
+      fileInput.addEventListener('change', () => { run.disabled = !fileInput.files[0]; if (fileInput.files[0]) resetLog(`Selected: ${fileInput.files[0].name}`); });
+
+      function detectKnownId(value) {
+        if (!value || typeof value !== 'string') return null;
+        const s = value.trim();
+        const lower = s.toLowerCase();
+        if (byId.has(lower)) return byId.get(lower).id;
+        // Any marketplace URL in our namespace is authoritative for the extension id.
+        const m = lower.match(/\/@sandisk\/([a-z0-9_-]+)(?:\/|$)/);
+        if (m) return m[1];
+        for (const ext of KNOWN) {
+          const id = ext.id.toLowerCase();
+          if (lower.includes(`/sandisk/${id}/`)) return ext.id;
+          if (lower.includes(`/${id}-latest.js`)) return ext.id;
+          if (lower.includes(`/${id}-v`)) return ext.id;
+          if (lower.includes(`extensions.sdisk.us/${id}`)) return ext.id;
+          if (lower.includes(`exts.sdisk.us`) && lower.includes(`/${id}.js`)) return ext.id;
+        }
+        return null;
+      }
+
+      function normalizeExtensionUrl(value, keyHint) {
+        const keyId = detectKnownId(keyHint);
+        const valId = detectKnownId(value);
+        const id = valId || keyId;
+        if (!id) return { changed: false, value };
+        const next = latestUrl(id);
+        if (value === next) return { changed: false, value, id };
+        return { changed: true, value: next, id, old: value };
+      }
+
+      async function main() {
+        const file = fileInput.files[0];
+        if (!file) return;
+        run.disabled = true;
+        resetLog(`Reading ${file.name}...`);
+        try {
+          const buf = await file.arrayBuffer();
+          const zip = await JSZip.loadAsync(buf);
+          const names = Object.keys(zip.files);
+          let projectName = names.find(n => n.replace(/^\.\//,'') === 'project.json') || names.find(n => n.endsWith('/project.json')) || names.find(n => n.split('/').pop() === 'project.json');
+          if (!projectName) throw new Error('project.json not found in zip');
+          log(`Found ${projectName}`);
+
+          const text = await zip.files[projectName].async('string');
+          let project;
+          try { project = JSON.parse(text); } catch (e) { throw new Error('project.json is not valid JSON: ' + e.message); }
+
+          let changes = 0;
+          const changedIds = new Set();
+
+          if (project.extensionURLs && typeof project.extensionURLs === 'object' && !Array.isArray(project.extensionURLs)) {
+            for (const [key, val] of Object.entries(project.extensionURLs)) {
+              if (typeof val !== 'string') continue;
+              const r = normalizeExtensionUrl(val, key);
+              if (r.changed) {
+                project.extensionURLs[key] = r.value;
+                changes++;
+                changedIds.add(r.id);
+                log(`updated extensionURLs[${JSON.stringify(key)}]`);
+                log(`  old: ${r.old}`);
+                log(`  new: ${r.value}`);
+              } else if (r.id) {
+                log(`ok extensionURLs[${JSON.stringify(key)}] (${r.id})`);
+              }
+            }
+          } else {
+            log('No extensionURLs object found (skipping extensionURLs map).');
+          }
+
+          if (Array.isArray(project.extensions)) {
+            project.extensions = project.extensions.map((entry, i) => {
+              if (typeof entry !== 'string') return entry;
+              const r = normalizeExtensionUrl(entry, entry);
+              if (r.changed) {
+                changes++;
+                changedIds.add(r.id);
+                log(`updated extensions[${i}]`);
+                log(`  old: ${r.old}`);
+                log(`  new: ${r.value}`);
+                return r.value;
+              }
+              return entry;
+            });
+          }
+
+          // Also normalize extensionURLs keys? No, keys are extension IDs used by blocks.
+
+          if (changes === 0) {
+            log('No known extension URLs needed updating.');
+          } else {
+            log(`\nUpdated ${changes} URL(s) for: ${[...changedIds].join(', ') || 'unknown'}`);
+          }
+
+          zip.file(projectName, JSON.stringify(project));
+          const out = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: file.name.endsWith('.sb3') ? 'application/x.scratch.sb3' : 'application/zip' });
+          const base = file.name.replace(/(\.sb3|\.zip)$/i, '') || 'project';
+          const outName = `${base}-extup${file.name.match(/(\.sb3|\.zip)$/i)?.[0] || '.zip'}`;
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(out);
+          a.download = outName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+          log(`Downloaded ${outName}`);
+        } catch (err) {
+          console.error(err);
+          log(`ERROR: ${err && err.message ? err.message : err}`);
+        } finally {
+          run.disabled = !fileInput.files[0];
+        }
+      }
+
+      run.addEventListener('click', main);
+    </script>
+  </body>
+</html>
