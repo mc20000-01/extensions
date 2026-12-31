@@ -22,30 +22,30 @@
   <body>
     <header>
       <h1>extup</h1>
-      <p class="muted">Update extension URLs in a project zip’s <code>project.json</code>, then download a new zip.</p>
+      <p class="muted">Update extension URLs in a project archive (<code>.sb3</code>/<code>.zip</code>/<code>.mwp</code>), then download a new zip.</p>
     </header>
 
     <main>
       <div class="panel">
-        <label for="zip"><strong>Project zip / .sb3</strong></label><br />
-        <input id="zip" type="file" accept=".zip,.sb3,application/zip,application/x.scratch.sb3" />
+        <label for="zip"><strong>Project zip / .sb3 / .mwp</strong></label><br />
+        <input id="zip" type="file" accept=".zip,.sb3,.mwp,application/zip,application/x.scratch.sb3,application/octet-stream" />
         <div>
           <button id="run" disabled>Update and download</button>
         </div>
-        <p class="muted">Known exts.sdisk.us marketplace extensions are remapped to their latest download URL.</p>
+        <p class="muted">Known exts.sdisk.us marketplace extensions are remapped to their latest download URL. Supports <code>project.json</code> and Fractch/MWP files (<code>mwp.json</code>, <code>*.fractch</code>).</p>
       </div>
 
       <div class="panel">
         <strong>Log</strong>
-        <pre id="log">Choose a zip file.</pre>
+        <pre id="log">Choose a project file.</pre>
       </div>
     </main>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script>
       const KNOWN = [{"id": "advancedtimers", "name": "Advanced Timers"}, {"id": "asmblocks", "name": "AsmBlocks"}, {"id": "assets", "name": "Assets"}, {"id": "browserdata", "name": "browser data"}, {"id": "commentblocks", "name": "Comment Blocks"}, {"id": "drivevfs", "name": "Drive VFS"}, {"id": "fetch", "name": "Fetch"}, {"id": "moremaths", "name": "More Maths"}, {"id": "optomisedblocks", "name": "Optimised Blocks"}, {"id": "pentablet", "name": "Pens and Tablets"}, {"id": "sandui", "name": "SandUI"}, {"id": "sensecolor", "name": "Sense Color"}, {"id": "terminalbridge", "name": "Terminal Bridge"}, {"id": "vmtools", "name": "VM Tools"}];
-      const byId = new Map(KNOWN.map(e => [e.id.toLowerCase(), e]));
-      const latestUrl = (id) => `https://marketplace.sdisk.us/api/v1/@sandisk/${id}/versions/latest/download`;
+      const byId = new Map(KNOWN.map(e => [String(e.id).toLowerCase(), e]));
+      const latestUrl = (id) => `https://marketplace.sdisk.us/api/v1/@sandisk/${String(id).toLowerCase()}/versions/latest/download`;
 
       const fileInput = document.getElementById('zip');
       const run = document.getElementById('run');
@@ -53,18 +53,20 @@
       const log = (...parts) => { logEl.textContent += parts.join(' ') + '\n'; };
       const resetLog = (msg) => { logEl.textContent = msg + '\n'; };
 
-      fileInput.addEventListener('change', () => { run.disabled = !fileInput.files[0]; if (fileInput.files[0]) resetLog(`Selected: ${fileInput.files[0].name}`); });
+      fileInput.addEventListener('change', () => {
+        run.disabled = !fileInput.files[0];
+        if (fileInput.files[0]) resetLog(`Selected: ${fileInput.files[0].name}`);
+      });
 
       function detectKnownId(value) {
         if (!value || typeof value !== 'string') return null;
         const s = value.trim();
         const lower = s.toLowerCase();
         if (byId.has(lower)) return byId.get(lower).id;
-        // Any marketplace URL in our namespace is authoritative for the extension id.
         const m = lower.match(/\/@sandisk\/([a-z0-9_-]+)(?:\/|$)/);
         if (m) return m[1];
         for (const ext of KNOWN) {
-          const id = ext.id.toLowerCase();
+          const id = String(ext.id).toLowerCase();
           if (lower.includes(`/sandisk/${id}/`)) return ext.id;
           if (lower.includes(`/${id}-latest.js`)) return ext.id;
           if (lower.includes(`/${id}-v`)) return ext.id;
@@ -78,11 +80,111 @@
         const keyId = detectKnownId(keyHint);
         const valId = detectKnownId(value);
         const id = valId || keyId;
-        if (!id) return { changed: false, value };
+        if (!id) return { changed: false, value, id: null };
         const next = latestUrl(id);
         if (value === next) return { changed: false, value, id };
         return { changed: true, value: next, id, old: value };
       }
+
+      function updateJsonNode(node, keyHint='') {
+        let changes = 0;
+        if (typeof node === 'string') {
+          const r = normalizeExtensionUrl(node, keyHint);
+          if (r.changed) {
+            changes++;
+            log(`updated ${keyHint || 'string'}`);
+            log(`  old: ${r.old}`);
+            log(`  new: ${r.value}`);
+            return { node: r.value, changes };
+          }
+          return { node, changes: 0 };
+        }
+        if (Array.isArray(node)) {
+          const out = [];
+          for (let i = 0; i < node.length; i++) {
+            const hint = keyHint === 'extensions' ? String(node[i] ?? i) : `${keyHint}[${i}]`;
+            const r = updateJsonNode(node[i], hint);
+            out.push(r.node);
+            changes += r.changes;
+          }
+          return { node: out, changes };
+        }
+        if (node && typeof node === 'object') {
+          const out = {};
+          for (const [k, v] of Object.entries(node)) {
+            if (k === 'extensionURLs' && v && typeof v === 'object' && !Array.isArray(v)) {
+              const map = {};
+              for (const [ek, ev] of Object.entries(v)) {
+                if (typeof ev === 'string') {
+                  const r = normalizeExtensionUrl(ev, ek);
+                  if (r.changed) {
+                    map[ek] = r.value;
+                    changes++;
+                    log(`updated extensionURLs[${JSON.stringify(ek)}]`);
+                    log(`  old: ${r.old}`);
+                    log(`  new: ${r.value}`);
+                  } else {
+                    map[ek] = ev;
+                    if (r.id) log(`ok extensionURLs[${JSON.stringify(ek)}] (${r.id})`);
+                  }
+                } else {
+                  const rr = updateJsonNode(ev, `extensionURLs.${ek}`);
+                  map[ek] = rr.node;
+                  changes += rr.changes;
+                }
+              }
+              out[k] = map;
+            } else if (k === 'extensions' && Array.isArray(v)) {
+              const arr = [];
+              for (let i = 0; i < v.length; i++) {
+                const ev = v[i];
+                if (typeof ev === 'string') {
+                  const r = normalizeExtensionUrl(ev, ev);
+                  if (r.changed) {
+                    arr.push(r.value);
+                    changes++;
+                    log(`updated extensions[${i}]`);
+                    log(`  old: ${r.old}`);
+                    log(`  new: ${r.value}`);
+                  } else {
+                    arr.push(ev);
+                    if (r.id) log(`ok extensions[${i}] (${r.id})`);
+                  }
+                } else {
+                  const rr = updateJsonNode(ev, `extensions[${i}]`);
+                  arr.push(rr.node);
+                  changes += rr.changes;
+                }
+              }
+              out[k] = arr;
+            } else {
+              const rr = updateJsonNode(v, k);
+              out[k] = rr.node;
+              changes += rr.changes;
+            }
+          }
+          return { node: out, changes };
+        }
+        return { node, changes: 0 };
+      }
+
+      function replaceKnownUrlsInText(text, filename) {
+        let out = String(text);
+        let changes = 0;
+        out = out.replace(/(["'`])(https?:\/\/[^"'`\s]+)(["'`])/g, (m, q1, url, q2) => {
+          const r = normalizeExtensionUrl(url, url);
+          if (!r.changed) return m;
+          changes++;
+          log(`updated URL in ${filename}`);
+          log(`  old: ${r.old}`);
+          log(`  new: ${r.value}`);
+          return q1 + r.value + q2;
+        });
+        return { text: out, changes };
+      }
+
+      function isJsonName(name) { return /\.json$/i.test(name); }
+      function isFractchName(name) { return /\.(fractch|fract)$/i.test(name); }
 
       async function main() {
         const file = fileInput.files[0];
@@ -92,65 +194,93 @@
         try {
           const buf = await file.arrayBuffer();
           const zip = await JSZip.loadAsync(buf);
-          const names = Object.keys(zip.files);
-          let projectName = names.find(n => n.replace(/^\.\//,'') === 'project.json') || names.find(n => n.endsWith('/project.json')) || names.find(n => n.split('/').pop() === 'project.json');
-          if (!projectName) throw new Error('project.json not found in zip');
-          log(`Found ${projectName}`);
+          const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+          if (!names.length) throw new Error('Zip is empty');
 
-          const text = await zip.files[projectName].async('string');
-          let project;
-          try { project = JSON.parse(text); } catch (e) { throw new Error('project.json is not valid JSON: ' + e.message); }
+          const projectNames = names.filter(n => n.replace(/^\.\//,'') === 'project.json' || n.endsWith('/project.json') || n.split('/').pop() === 'project.json');
+          const jsonNames = names.filter(n => isJsonName(n));
+          const fractchNames = names.filter(n => isFractchName(n));
 
-          let changes = 0;
+          const targets = [];
+          for (const n of projectNames) targets.push({ name: n, kind: 'project-json' });
+          for (const n of jsonNames) if (!targets.some(t => t.name === n)) targets.push({ name: n, kind: 'json' });
+          for (const n of fractchNames) if (!targets.some(t => t.name === n)) targets.push({ name: n, kind: 'fractch' });
+
+          if (!targets.length) throw new Error('No project.json, .json, or .fractch files found in archive');
+
+          let totalChanges = 0;
           const changedIds = new Set();
+          const touchedFiles = [];
 
-          if (project.extensionURLs && typeof project.extensionURLs === 'object' && !Array.isArray(project.extensionURLs)) {
-            for (const [key, val] of Object.entries(project.extensionURLs)) {
-              if (typeof val !== 'string') continue;
-              const r = normalizeExtensionUrl(val, key);
-              if (r.changed) {
-                project.extensionURLs[key] = r.value;
-                changes++;
-                changedIds.add(r.id);
-                log(`updated extensionURLs[${JSON.stringify(key)}]`);
-                log(`  old: ${r.old}`);
-                log(`  new: ${r.value}`);
-              } else if (r.id) {
-                log(`ok extensionURLs[${JSON.stringify(key)}] (${r.id})`);
+          for (const target of targets) {
+            const entry = zip.files[target.name];
+            if (!entry) continue;
+            const raw = await entry.async('string');
+
+            if (target.kind === 'project-json' || target.kind === 'json') {
+              let parsed;
+              try { parsed = JSON.parse(raw); } catch (e) {
+                if (target.kind === 'project-json') throw new Error(`project.json is not valid JSON: ${e.message}`);
+                log(`skip ${target.name} (invalid JSON)`);
+                continue;
+              }
+              const beforeIds = new Set();
+              const originalLog = log;
+              // capture IDs by scanning result via normalize on strings in updater logs is noisy; detect from URLs directly
+              const r = updateJsonNode(parsed, target.name.endsWith('project.json') ? 'project' : target.name);
+              if (r.changes > 0) {
+                // collect changed ids by rescanning diffed URLs in serialized form? easier: scan both old/new strings.
+                const oldStr = raw;
+                const newStr = JSON.stringify(r.node);
+                const idRe = /\/@sandisk\/([a-z0-9_-]+)(?:\/|$)/gi;
+                let m;
+                while ((m = idRe.exec(newStr))) changedIds.add(m[1].toLowerCase());
+                // better: detect from replacements by looking for known latest urls present now but not before
+                for (const ext of KNOWN) {
+                  const u = latestUrl(ext.id);
+                  if (newStr.includes(u) && !oldStr.includes(u)) changedIds.add(String(ext.id).toLowerCase());
+                }
+                zip.file(target.name, JSON.stringify(r.node));
+                totalChanges += r.changes;
+                touchedFiles.push(target.name);
+                log(`wrote ${target.name} (${r.changes} change${r.changes === 1 ? '' : 's'})`);
+              } else {
+                log(`no changes in ${target.name}`);
+              }
+            } else {
+              const r = replaceKnownUrlsInText(raw, target.name);
+              if (r.changes > 0) {
+                for (const ext of KNOWN) {
+                  const u = latestUrl(ext.id);
+                  if (r.text.includes(u) && !raw.includes(u)) changedIds.add(String(ext.id).toLowerCase());
+                }
+                zip.file(target.name, r.text);
+                totalChanges += r.changes;
+                touchedFiles.push(target.name);
+                log(`wrote ${target.name} (${r.changes} change${r.changes === 1 ? '' : 's'})`);
+              } else {
+                log(`no changes in ${target.name}`);
               }
             }
+          }
+
+          if (totalChanges === 0) {
+            log('\nNo known extension URLs needed updating.');
           } else {
-            log('No extensionURLs object found (skipping extensionURLs map).');
+            log(`\nUpdated ${totalChanges} URL(s) in ${touchedFiles.length} file(s).`);
+            if (changedIds.size) log(`Extensions: ${[...changedIds].join(', ')}`);
           }
 
-          if (Array.isArray(project.extensions)) {
-            project.extensions = project.extensions.map((entry, i) => {
-              if (typeof entry !== 'string') return entry;
-              const r = normalizeExtensionUrl(entry, entry);
-              if (r.changed) {
-                changes++;
-                changedIds.add(r.id);
-                log(`updated extensions[${i}]`);
-                log(`  old: ${r.old}`);
-                log(`  new: ${r.value}`);
-                return r.value;
-              }
-              return entry;
-            });
-          }
-
-          // Also normalize extensionURLs keys? No, keys are extension IDs used by blocks.
-
-          if (changes === 0) {
-            log('No known extension URLs needed updating.');
-          } else {
-            log(`\nUpdated ${changes} URL(s) for: ${[...changedIds].join(', ') || 'unknown'}`);
-          }
-
-          zip.file(projectName, JSON.stringify(project));
-          const out = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: file.name.endsWith('.sb3') ? 'application/x.scratch.sb3' : 'application/zip' });
-          const base = file.name.replace(/(\.sb3|\.zip)$/i, '') || 'project';
-          const outName = `${base}-extup${file.name.match(/(\.sb3|\.zip)$/i)?.[0] || '.zip'}`;
+          const out = await zip.generateAsync({
+            type: 'blob',
+            compression: 'DEFLATE',
+            compressionOptions: { level: 6 },
+            mimeType: file.name.endsWith('.sb3') ? 'application/x.scratch.sb3' : 'application/zip'
+          });
+          const m = file.name.match(/^(.*?)(\.(sb3|zip|mwp))?$/i);
+          const base = (m && m[1]) || file.name || 'project';
+          const ext = (m && m[2]) || '.zip';
+          const outName = `${base}-extup${ext}`;
           const a = document.createElement('a');
           a.href = URL.createObjectURL(out);
           a.download = outName;
