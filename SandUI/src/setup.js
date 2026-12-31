@@ -834,7 +834,9 @@ export function setup() {
 
   const terminalModeOf = (item) => {
     const mode = String(values.get(`${item.id}.__mode`) || "plain").toLowerCase();
-    if (mode === "ansi" || mode === "html" || mode === "color") return mode;
+    if (mode === "ansi" || mode === "ansi-caret" || mode === "caret" || mode === "esc" || mode === "escape") return "ansi";
+    if (mode === "html") return "html";
+    if (mode === "color") return "color";
     return "plain";
   };
 
@@ -847,7 +849,8 @@ export function setup() {
 
   const appendAnsi = (target, text) => {
     const input = String(text ?? "");
-    const re = /\x1b\[([0-9;]*)m/g;
+    // Supports real ESC CSI (\x1b[...m), caret notation (^[[...m), and common literal forms (\e[...m, \033[...m).
+    const re = /(?:\x1b|\\x1b|\\e|\\033|\^\[)\[([0-9;?]*)([@-~])/g;
     let last = 0;
     let match;
     let fg = null;
@@ -875,60 +878,64 @@ export function setup() {
 
     while ((match = re.exec(input))) {
       emit(input.slice(last, match.index));
-      const codes = (match[1] || "0")
-        .split(";")
-        .filter((part) => part !== "")
-        .map((part) => Number(part));
-      if (!codes.length) codes.push(0);
-      for (let i = 0; i < codes.length; i++) {
-        const code = codes[i];
-        if (code === 0) {
-          fg = bg = null;
-          bold = dim = italic = underline = false;
-        } else if (code === 1) bold = true;
-        else if (code === 2) dim = true;
-        else if (code === 3) italic = true;
-        else if (code === 4) underline = true;
-        else if (code === 22) {
-          bold = false;
-          dim = false;
-        } else if (code === 23) italic = false;
-        else if (code === 24) underline = false;
-        else if (code === 39) fg = null;
-        else if (code === 49) bg = null;
-        else if (ANSI_FG[code]) fg = ANSI_FG[code];
-        else if (ANSI_BG[code]) bg = ANSI_BG[code];
-        else if (code === 38 || code === 48) {
-          const isFg = code === 38;
-          if (codes[i + 1] === 5 && Number.isFinite(codes[i + 2])) {
-            const n = Math.max(0, Math.min(255, codes[i + 2]));
-            const color =
-              n < 16
-                ? (isFg ? ANSI_FG : ANSI_BG)[(n < 8 ? (isFg ? 30 : 40) : (isFg ? 90 : 100)) + (n % 8)] || null
-                : n < 232
-                ? (() => {
-                    const m = n - 16;
-                    const r = Math.floor(m / 36);
-                    const g = Math.floor((m % 36) / 6);
-                    const b = m % 6;
-                    const to = (v) => (v === 0 ? 0 : 55 + v * 40);
-                    return `rgb(${to(r)}, ${to(g)}, ${to(b)})`;
-                  })()
-                : (() => {
-                    const v = 8 + (n - 232) * 10;
-                    return `rgb(${v}, ${v}, ${v})`;
-                  })();
-            if (isFg) fg = color;
-            else bg = color;
-            i += 2;
-          } else if (codes[i + 1] === 2 && [codes[i + 2], codes[i + 3], codes[i + 4]].every(Number.isFinite)) {
-            const color = `rgb(${codes[i + 2]}, ${codes[i + 3]}, ${codes[i + 4]})`;
-            if (isFg) fg = color;
-            else bg = color;
-            i += 4;
+      const command = match[2];
+      if (command === "m") {
+        const codes = (match[1] || "0")
+          .split(";")
+          .filter((part) => part !== "")
+          .map((part) => Number(part));
+        if (!codes.length) codes.push(0);
+        for (let i = 0; i < codes.length; i++) {
+          const code = codes[i];
+          if (code === 0) {
+            fg = bg = null;
+            bold = dim = italic = underline = false;
+          } else if (code === 1) bold = true;
+          else if (code === 2) dim = true;
+          else if (code === 3) italic = true;
+          else if (code === 4) underline = true;
+          else if (code === 22) {
+            bold = false;
+            dim = false;
+          } else if (code === 23) italic = false;
+          else if (code === 24) underline = false;
+          else if (code === 39) fg = null;
+          else if (code === 49) bg = null;
+          else if (ANSI_FG[code]) fg = ANSI_FG[code];
+          else if (ANSI_BG[code]) bg = ANSI_BG[code];
+          else if (code === 38 || code === 48) {
+            const isFg = code === 38;
+            if (codes[i + 1] === 5 && Number.isFinite(codes[i + 2])) {
+              const n = Math.max(0, Math.min(255, codes[i + 2]));
+              const color =
+                n < 16
+                  ? (isFg ? ANSI_FG : ANSI_BG)[(n < 8 ? (isFg ? 30 : 40) : (isFg ? 90 : 100)) + (n % 8)] || null
+                  : n < 232
+                  ? (() => {
+                      const m = n - 16;
+                      const r = Math.floor(m / 36);
+                      const g = Math.floor((m % 36) / 6);
+                      const b = m % 6;
+                      const to = (v) => (v === 0 ? 0 : 55 + v * 40);
+                      return `rgb(${to(r)}, ${to(g)}, ${to(b)})`;
+                    })()
+                  : (() => {
+                      const v = 8 + (n - 232) * 10;
+                      return `rgb(${v}, ${v}, ${v})`;
+                    })();
+              if (isFg) fg = color;
+              else bg = color;
+              i += 2;
+            } else if (codes[i + 1] === 2 && [codes[i + 2], codes[i + 3], codes[i + 4]].every(Number.isFinite)) {
+              const color = `rgb(${codes[i + 2]}, ${codes[i + 3]}, ${codes[i + 4]})`;
+              if (isFg) fg = color;
+              else bg = color;
+              i += 4;
+            }
           }
         }
       }
+      // Non-SGR CSI sequences are intentionally consumed (stripped) so logs don't show raw control codes.
       last = re.lastIndex;
     }
     emit(input.slice(last));
