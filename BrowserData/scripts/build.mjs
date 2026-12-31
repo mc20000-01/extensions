@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const version = "0.1.2";
+const version = "0.1.3";
 const read = (name) => readFileSync(join(root, "ext", name), "utf8");
 const unwrap = (source) => {
   const text = source.replace(/\r\n/g, "\n");

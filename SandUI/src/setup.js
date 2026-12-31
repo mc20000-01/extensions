@@ -432,12 +432,12 @@ export function setup() {
       el.style.borderRadius = "8px";
       el.style.overflow = "hidden";
       terminalLog = doc.createElement("div");
-      terminalLog.textContent = label;
       terminalLog.style.flex = "1";
       terminalLog.style.overflow = "auto";
       terminalLog.style.padding = "6px 8px";
       terminalLog.style.font = "12px/1.4 ui-monospace, monospace";
       terminalLog.style.whiteSpace = "pre-wrap";
+      terminalLog.style.wordBreak = "break-word";
       const form = doc.createElement("form");
       form.style.display = "flex";
       form.style.alignItems = "center";
@@ -586,12 +586,17 @@ export function setup() {
     ) {
       setOptions(item, label);
     }
-    if (t === "terminal") terminalLog.scrollTop = terminalLog.scrollHeight;
+    if (t === "terminal") {
+      if (!values.has(`${key}.__mode`)) values.set(`${key}.__mode`, "plain");
+      if (label) renderTerminalText(item, label, false);
+      terminalLog.scrollTop = terminalLog.scrollHeight;
+    }
     if (!values.has(key)) {
       if (t === "slider") values.set(key, Number(label) || 0);
       else if (t === "checkbox" || t === "toggle") values.set(key, false);
       else if (t === "dropdown") values.set(key, item.options?.[0] ?? "");
       else if (t === "listbox") values.set(key, "");
+      else if (t === "terminal") values.set(key, "");
       else values.set(key, label);
     }
     return item;
@@ -790,18 +795,268 @@ export function setup() {
     else control.value = String(values.get(item.id) ?? options[0] ?? "");
   };
 
+  const ANSI_FG = {
+    30: "#000000",
+    31: "#ff6b6b",
+    32: "#7ee787",
+    33: "#f2cc60",
+    34: "#79c0ff",
+    35: "#d2a8ff",
+    36: "#56d4dd",
+    37: "#e6edf3",
+    90: "#8b949e",
+    91: "#ffa198",
+    92: "#aff5b4",
+    93: "#f8e3a1",
+    94: "#a5d6ff",
+    95: "#e2c5ff",
+    96: "#8be9f0",
+    97: "#ffffff",
+  };
+  const ANSI_BG = {
+    40: "#000000",
+    41: "#8b1d1d",
+    42: "#1f6f43",
+    43: "#7a5b00",
+    44: "#1f4e8c",
+    45: "#6a3f91",
+    46: "#0f6a73",
+    47: "#6e7681",
+    100: "#484f58",
+    101: "#b62324",
+    102: "#2ea043",
+    103: "#9e6a03",
+    104: "#388bfd",
+    105: "#a371f7",
+    106: "#39c5cf",
+    107: "#ffffff",
+  };
+
+  const terminalModeOf = (item) => {
+    const mode = String(values.get(`${item.id}.__mode`) || "plain").toLowerCase();
+    if (mode === "ansi" || mode === "html" || mode === "color") return mode;
+    return "plain";
+  };
+
+  const colorSpan = (text, color) => {
+    const span = doc.createElement("span");
+    span.style.color = color;
+    span.textContent = text;
+    return span;
+  };
+
+  const appendAnsi = (target, text) => {
+    const input = String(text ?? "");
+    const re = /\x1b\[([0-9;]*)m/g;
+    let last = 0;
+    let match;
+    let fg = null;
+    let bg = null;
+    let bold = false;
+    let dim = false;
+    let italic = false;
+    let underline = false;
+
+    const emit = (chunk) => {
+      if (!chunk) return;
+      const span = doc.createElement("span");
+      span.textContent = chunk;
+      if (fg) span.style.color = fg;
+      if (bg) {
+        span.style.background = bg;
+        span.style.borderRadius = "2px";
+      }
+      if (bold) span.style.fontWeight = "700";
+      if (dim) span.style.opacity = "0.75";
+      if (italic) span.style.fontStyle = "italic";
+      if (underline) span.style.textDecoration = "underline";
+      target.appendChild(span);
+    };
+
+    while ((match = re.exec(input))) {
+      emit(input.slice(last, match.index));
+      const codes = (match[1] || "0")
+        .split(";")
+        .filter((part) => part !== "")
+        .map((part) => Number(part));
+      if (!codes.length) codes.push(0);
+      for (let i = 0; i < codes.length; i++) {
+        const code = codes[i];
+        if (code === 0) {
+          fg = bg = null;
+          bold = dim = italic = underline = false;
+        } else if (code === 1) bold = true;
+        else if (code === 2) dim = true;
+        else if (code === 3) italic = true;
+        else if (code === 4) underline = true;
+        else if (code === 22) {
+          bold = false;
+          dim = false;
+        } else if (code === 23) italic = false;
+        else if (code === 24) underline = false;
+        else if (code === 39) fg = null;
+        else if (code === 49) bg = null;
+        else if (ANSI_FG[code]) fg = ANSI_FG[code];
+        else if (ANSI_BG[code]) bg = ANSI_BG[code];
+        else if (code === 38 || code === 48) {
+          const isFg = code === 38;
+          if (codes[i + 1] === 5 && Number.isFinite(codes[i + 2])) {
+            const n = Math.max(0, Math.min(255, codes[i + 2]));
+            const color =
+              n < 16
+                ? (isFg ? ANSI_FG : ANSI_BG)[(n < 8 ? (isFg ? 30 : 40) : (isFg ? 90 : 100)) + (n % 8)] || null
+                : n < 232
+                ? (() => {
+                    const m = n - 16;
+                    const r = Math.floor(m / 36);
+                    const g = Math.floor((m % 36) / 6);
+                    const b = m % 6;
+                    const to = (v) => (v === 0 ? 0 : 55 + v * 40);
+                    return `rgb(${to(r)}, ${to(g)}, ${to(b)})`;
+                  })()
+                : (() => {
+                    const v = 8 + (n - 232) * 10;
+                    return `rgb(${v}, ${v}, ${v})`;
+                  })();
+            if (isFg) fg = color;
+            else bg = color;
+            i += 2;
+          } else if (codes[i + 1] === 2 && [codes[i + 2], codes[i + 3], codes[i + 4]].every(Number.isFinite)) {
+            const color = `rgb(${codes[i + 2]}, ${codes[i + 3]}, ${codes[i + 4]})`;
+            if (isFg) fg = color;
+            else bg = color;
+            i += 4;
+          }
+        }
+      }
+      last = re.lastIndex;
+    }
+    emit(input.slice(last));
+  };
+
+  const appendColorMarkup = (target, text) => {
+    const input = String(text ?? "");
+    const re = /\[(\/)?([a-zA-Z]+|#[0-9a-fA-F]{3,8})\]/g;
+    const stack = [];
+    let last = 0;
+    let match;
+
+    const emit = (chunk) => {
+      if (!chunk) return;
+      const span = doc.createElement("span");
+      span.textContent = chunk;
+      const color = stack[stack.length - 1];
+      if (color) span.style.color = color;
+      target.appendChild(span);
+    };
+
+    while ((match = re.exec(input))) {
+      emit(input.slice(last, match.index));
+      const isClose = !!match[1];
+      const token = match[2];
+      if (isClose) {
+        if (!stack.length) emit(match[0]);
+        else stack.pop();
+      } else {
+        const color = token.startsWith("#") ? token : token.toLowerCase();
+        stack.push(color);
+      }
+      last = re.lastIndex;
+    }
+    emit(input.slice(last));
+  };
+
+  const appendHtml = (target, text) => {
+    const tpl = doc.createElement("template");
+    tpl.innerHTML = String(text ?? "");
+    const allowedTags = new Set(["SPAN", "B", "STRONG", "I", "EM", "U", "S", "BR", "DIV", "P"]);
+    const allowedStyles = new Set(["color", "background-color", "font-weight", "font-style", "text-decoration"]);
+
+    const sanitizeStyle = (styleValue) => {
+      const out = [];
+      for (const part of String(styleValue || "").split(";")) {
+        const [rawProp, ...rest] = part.split(":");
+        if (!rawProp || !rest.length) continue;
+        const prop = rawProp.trim().toLowerCase();
+        const value = rest.join(":").trim();
+        if (!allowedStyles.has(prop) || !value) continue;
+        if (/url\(|expression\(|javascript:/i.test(value)) continue;
+        out.push(`${prop}: ${value}`);
+      }
+      return out.join("; ");
+    };
+
+    const cloneNode = (node) => {
+      if (node.nodeType === 3) return doc.createTextNode(node.nodeValue || "");
+      if (node.nodeType !== 1) return doc.createDocumentFragment();
+      const tag = node.tagName.toUpperCase();
+      if (tag === "BR") return doc.createElement("br");
+      if (!allowedTags.has(tag)) {
+        const frag = doc.createDocumentFragment();
+        for (const child of Array.from(node.childNodes)) frag.appendChild(cloneNode(child));
+        return frag;
+      }
+      const el = doc.createElement(tag.toLowerCase());
+      if (node.hasAttribute("style")) {
+        const style = sanitizeStyle(node.getAttribute("style"));
+        if (style) el.setAttribute("style", style);
+      }
+      if (tag === "SPAN" && node.hasAttribute("data-color")) {
+        const color = String(node.getAttribute("data-color") || "");
+        if (/^#([0-9a-f]{3,8})$/i.test(color) || /^[a-z]+$/i.test(color)) el.style.color = color;
+      }
+      for (const child of Array.from(node.childNodes)) el.appendChild(cloneNode(child));
+      return el;
+    };
+
+    const frag = doc.createDocumentFragment();
+    for (const child of Array.from(tpl.content.childNodes)) frag.appendChild(cloneNode(child));
+    target.appendChild(frag);
+  };
+
+  const renderTerminalText = (item, text, append = false) => {
+    if (!item.log) return;
+    const value = String(text ?? "");
+    if (!append) {
+      item.log.innerHTML = "";
+      item.lines = [];
+    }
+    if (!Array.isArray(item.lines)) item.lines = [];
+    item.lines.push(value);
+    const mode = terminalModeOf(item);
+    const line = doc.createElement("div");
+    line.style.minHeight = "1.2em";
+    if (mode === "ansi") appendAnsi(line, value);
+    else if (mode === "html") appendHtml(line, value);
+    else if (mode === "color") appendColorMarkup(line, value);
+    else line.textContent = value;
+    item.log.appendChild(line);
+    item.log.scrollTop = item.log.scrollHeight;
+  };
+
   const terminalAppend = (item, text) => {
     if (!item.log) return;
-    const line = String(text ?? "");
-    item.log.textContent = item.log.textContent ? `${item.log.textContent}\n${line}` : line;
-    item.log.scrollTop = item.log.scrollHeight;
+    renderTerminalText(item, text, true);
   };
 
   const clearTerminalOutput = (id) => {
     const item = elements.get(String(id));
     if (!item || !item.log) return;
-    item.log.textContent = "";
+    item.log.innerHTML = "";
+    item.lines = [];
     values.set(item.id, "");
+  };
+
+  const setTerminalModeById = (id, mode) => {
+    const item = elements.get(String(id));
+    if (!item || item.type !== "terminal") return;
+    const next = String(mode || "plain").toLowerCase();
+    values.set(`${item.id}.__mode`, next);
+    if (item.log) {
+      const lines = Array.isArray(item.lines) ? item.lines.slice() : [];
+      item.log.innerHTML = "";
+      for (const line of lines) renderTerminalText(item, line, true);
+    }
   };
 
   const setElementText = (id, text) => {
@@ -810,10 +1065,7 @@ export function setup() {
     const value = String(text ?? "");
     values.set(item.id, value);
     if (item.type === "terminal") {
-      if (item.log) {
-        item.log.textContent = value;
-        item.log.scrollTop = item.log.scrollHeight;
-      }
+      renderTerminalText(item, value, false);
       return;
     }
     if (

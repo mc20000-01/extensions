@@ -1,6 +1,6 @@
 {
   "name": "sandui",
-  "version": "0.2.0",
+  "version": "0.2.7",
   "private": true,
   "type": "module",
   "description": "Stage-bound UI and rendering toolkit for TurboWarp, PenguinMod and MistWarp",

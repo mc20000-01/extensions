@@ -19,7 +19,9 @@ Composite widgets:
 - `table` uses `;` for rows and `|` for cells. The first row is the header.
 - `tree` uses `|`-separated nodes; leading `-` characters set the depth.
 - `terminal` shows scrollback and an input line. Pressing Enter fires the
-  submitted command through `changed?` and `value of`.
+  submitted command through `changed?` and `value of`. Terminal output modes:
+  `plain`, `ansi` (ANSI escape colors/styles), `html` (sanitized basic markup),
+  and `color` (`[red]text[/red]` / `[ #00ff88 ]...[/]` style tags).
 - `modal` is a titled dialog with a close button.
 
 Options for `dropdown`, `listbox`, `radio`, `tabs`, `menu`, `toolbar`, `table`
@@ -33,6 +35,8 @@ and `tree` can be replaced with `set [ID] options [OPTIONS]`, or the dedicated
 - `append [TEXT] to [ID]` appends to terminals, textareas, tables, trees and
   listbox options.
 - `clear terminal [ID]` empties terminal scrollback.
+- `set terminal [ID] mode [MODE]` switches terminal rendering to `plain`,
+  `ansi`, `html`, or `color`.
 - `move [ID] to [X] [Y] size [W] x [H]` repositions and resizes an element.
 - `set [ID] enabled [ENABLED]` disables controls and fades the element.
 - `show tooltip [TEXT] at [X] [Y] for [SECONDS] sec` places a temporary

@@ -17,6 +17,8 @@ Actions (combine them):
   -b, --build            Validate and build every extension into build/ (default)
   -p, --publish          Build and publish every extension to the marketplace
                          (fewest build warnings first, so review delays come last)
+  publish [DIR]          Build and publish extension(s) to the Mistwarp API
+  listMine               List your extensions on the Mistwarp API
   -r, --release          Create or update a Rotur release for the current commit
       --vbump [LEVEL]    Bump every extension version (patch, minor or major;
                          default patch) and update index.html
@@ -32,6 +34,11 @@ Options:
   -m, --message MESSAGE  Commit/push message (same as --commit)
   --rotur-user USER      Rotur git user to save
   --rotur-pass PASS      Rotur git password to save
+  --rotur-token TOKEN    Rotur API token to save
+
+Environment:
+  MISTWARP_TOKEN         Mistwarp session token for publish and listMine
+                         (optional if a Rotur token is saved)
 
 Examples:
   ./extensions.sh
@@ -39,17 +46,25 @@ Examples:
   ./extensions.sh --vbump --publish
   ./extensions.sh --vbump minor --publish --token "$TRIFLARE_TOKEN"
   ./extensions.sh --publish --force BrowserData
+  ./extensions.sh publish BrowserData
+  ./extensions.sh listMine
   ./extensions.sh --release --commit "Update extensions" --push
 EOF
 }
 
 token="${TRIFLARE_TOKEN:-}"
 message=""
+mistwarpToken="${MISTWARP_TOKEN:-}"
+mistwarpApi="https://api.mistwarp.org/v1"
+mistwarpTarget=""
 rotur_user="${ROTUR_USER:-${ROTUR_GIT_USER:-}}"
 rotur_pass="${ROTUR_PASS:-${ROTUR_GIT_PASSWORD:-${ROTUR_PASSWORD:-}}}"
+rotur_token="${ROTUR_TOKEN:-}"
 rotur_credentials_file="${ROTUR_CREDENTIALS_FILE:-.rotur-credentials}"
 want_build=0
 want_publish=0
+wantMistwarpPublish=0
+wantListMine=0
 want_release=0
 want_commit=0
 want_push=0
@@ -62,6 +77,18 @@ while [ $# -gt 0 ]; do
   case "$1" in
     -b | --build) want_build=1; shift ;;
     -p | --publish) want_publish=1; shift ;;
+    publish | mistwarp-publish | --mistwarp-publish)
+      wantMistwarpPublish=1
+      shift
+      if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then
+        mistwarpTarget="$1"
+        shift
+      fi
+      ;;
+    listMine | --list-mine | --listMine | --mistwarp-list)
+      wantListMine=1
+      shift
+      ;;
     -r | --release) want_release=1; shift ;;
     --vbump | --version-bump)
       want_vbump=1
@@ -110,6 +137,11 @@ while [ $# -gt 0 ]; do
       rotur_pass="$2"
       shift 2
       ;;
+    --rotur-token | --git-token)
+      [ $# -ge 2 ] || { echo "error: $1 needs a token" >&2; exit 2; }
+      rotur_token="$2"
+      shift 2
+      ;;
     --rotur-credentials-file)
       [ $# -ge 2 ] || { echo "error: $1 needs a file" >&2; exit 2; }
       rotur_credentials_file="$2"
@@ -120,7 +152,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-if [ "$want_build$want_publish$want_release$want_commit$want_push$want_vbump" = "000000" ]; then
+if [ "$want_build$want_publish$wantMistwarpPublish$wantListMine$want_release$want_commit$want_push$want_vbump" = "00000000" ]; then
   want_build=1
 fi
 
@@ -638,6 +670,164 @@ publish_all() {
   fi
 }
 
+requireMistwarpToken() {
+  if [ -n "$mistwarpToken" ]; then
+    return 0
+  fi
+  if [ -z "$rotur_token" ]; then
+    echo "error: set MISTWARP_TOKEN or save a Rotur token with --rotur-token" >&2
+    exit 1
+  fi
+  local validator response encoded rc
+  set +e
+  response="$(curl -sS --fail-with-body -X POST https://api.rotur.dev/v2/validators \
+    -H "Authorization: Bearer $rotur_token" \
+    -H 'Content-Type: application/json' \
+    -d '{"key":"mistwarp"}' 2>&1)"
+  rc=$?
+  set -e
+  validator="$(printf '%s' "$response" | jq -r '.validator // empty' 2>/dev/null || true)"
+  if [ "$rc" -ne 0 ] || [ -z "$validator" ]; then
+    echo "error: could not sign in to Mistwarp with the saved Rotur token: $response" >&2
+    exit 1
+  fi
+  encoded="$(jq -rn --arg v "$validator" '$v | @uri')"
+  set +e
+  response="$(curl -sS --fail-with-body -X POST "$mistwarpApi/auth?v=$encoded" 2>&1)"
+  rc=$?
+  set -e
+  mistwarpToken="$(printf '%s' "$response" | jq -r '.token // empty' 2>/dev/null || true)"
+  if [ "$rc" -ne 0 ] || [ -z "$mistwarpToken" ]; then
+    echo "error: could not get a Mistwarp session token: $response" >&2
+    exit 1
+  fi
+}
+
+mistwarpSourcePath() {
+  local dir="$1" extId="$2" version="$3" config outputPath fullOutput
+  if [ -f "build/$extId/$version/${extId}-v${version}.js" ]; then
+    printf '%s\n' "build/$extId/$version/${extId}-v${version}.js"
+    return 0
+  fi
+  config="$(config_for "$dir")"
+  outputPath="$(yaml_value "$config" outputPath)"
+  [ -n "$outputPath" ] || outputPath="dist/extension.js"
+  if [[ "$outputPath" == ../* ]]; then
+    fullOutput="$(realpath "$dir/$outputPath")"
+  else
+    fullOutput="$dir/$outputPath"
+  fi
+  printf '%s\n' "$fullOutput"
+}
+
+mistwarpTagsJson() {
+  local raw="$1"
+  jq -cn --arg raw "$raw" \
+    '$raw | gsub("^\\s*\\[|\\]\\s*$"; "") | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(length > 0))'
+}
+
+publishMistwarpOne() {
+  local dir="$1" config meta extId version name description homepage notes tagsRaw tagsJson sourcePath payloadFile response rc existingId publishUrl
+  config="$(config_for "$dir")"
+  if [[ " ${standalone_extensions[*]-} " == *" $dir "* ]]; then
+    meta="$(standalone_meta "$dir")"
+    IFS=$'\t' read -r extId version <<< "$meta" || true
+  else
+    extId="$(yaml_value "$config" id)"
+    version="$(yaml_value "$config" version)"
+  fi
+  if [ -z "$extId" ] || [ -z "$version" ]; then
+    echo "error: missing id or version in $dir" >&2
+    return 1
+  fi
+  name="$(yaml_value "$config" name)"
+  [ -n "$name" ] || name="$extId"
+  description="$(yaml_value "$config" description)"
+  homepage="$(yaml_value "$config" homepage)"
+  notes="$(yaml_value "$config" notes)"
+  tagsRaw="$(yaml_value "$config" tags)"
+  tagsJson="$(mistwarpTagsJson "$tagsRaw")"
+  sourcePath="$(mistwarpSourcePath "$dir" "$extId" "$version")"
+  if [ ! -f "$sourcePath" ]; then
+    echo "error: source not found for $dir: $sourcePath" >&2
+    return 1
+  fi
+  payloadFile="$(mktemp)"
+  tmp_files+=("$payloadFile")
+  jq -cn \
+    --arg blockId "$extId" \
+    --arg name "$name" \
+    --arg description "$description" \
+    --arg homepage "$homepage" \
+    --arg notes "$notes" \
+    --rawfile source "$sourcePath" \
+    --argjson tags "$tagsJson" \
+    --arg version "$version" \
+    '{blockId: $blockId, name: $name, description: $description, homepage: $homepage, notes: $notes, source: $source, tags: $tags, version: $version}' > "$payloadFile"
+  existingId="$(curl -sS -H "Authorization: Bearer $mistwarpToken" "$mistwarpApi/me/extensions" 2>/dev/null | jq -r --arg blockId "$extId" '.extensions[]? | select(.blockId == $blockId) | .id' 2>/dev/null | head -n1 || true)"
+  if [ -n "$existingId" ]; then
+    publishUrl="$mistwarpApi/extensions/$existingId/versions"
+    echo "== publishing $dir $version to Mistwarp ($existingId)"
+  else
+    publishUrl="$mistwarpApi/extensions"
+    echo "== publishing $dir to Mistwarp"
+  fi
+  set +e
+  response="$(curl -sS --fail-with-body -X POST "$publishUrl" \
+    -H "Authorization: Bearer $mistwarpToken" \
+    -H 'Content-Type: application/json' \
+    --data-binary "@$payloadFile" 2>&1)"
+  rc=$?
+  set -e
+  rm -f "$payloadFile"
+  if [ "$rc" -eq 0 ]; then
+    printf '%s\n' "$response"
+    return 0
+  fi
+  echo "error: Mistwarp publish failed for $dir: $response" >&2
+  return "$rc"
+}
+
+publishMistwarpAll() {
+  local dir failures=0
+  local -a targets=()
+  requireMistwarpToken
+  if [ -n "$mistwarpTarget" ]; then
+    if [[ " ${extensions[*]-} " == *" $mistwarpTarget "* ]] || [[ " ${standalone_extensions[*]-} " == *" $mistwarpTarget "* ]]; then
+      targets=("$mistwarpTarget")
+    else
+      echo "error: unknown extension for publish: $mistwarpTarget" >&2
+      exit 2
+    fi
+  else
+    targets=("${extensions[@]}" "${standalone_extensions[@]}")
+  fi
+  for dir in "${targets[@]}"; do
+    if ! publishMistwarpOne "$dir"; then
+      failures=$((failures + 1))
+    fi
+  done
+  if [ "$failures" -ne 0 ]; then
+    echo "error: $failures Mistwarp publish(es) failed" >&2
+    exit 1
+  fi
+}
+
+listMine() {
+  local response rc
+  requireMistwarpToken
+  set +e
+  response="$(curl -sS --fail-with-body -H "Authorization: Bearer $mistwarpToken" "$mistwarpApi/me/extensions" 2>&1)"
+  rc=$?
+  set -e
+  if [ "$rc" -eq 0 ]; then
+    printf '%s\n' "$response"
+    return 0
+  fi
+  echo "error: Mistwarp list failed: $response" >&2
+  return "$rc"
+}
+
 rotur_api="https://git.rotur.dev/api/v1/repos/SanDisk/marketplace-extensions"
 rotur_auth=()
 rotur_sha=""
@@ -687,35 +877,50 @@ json_body() {
 }
 
 load_rotur_credentials() {
-  local line
-  if [ -z "$rotur_user" ] && [ -f "$rotur_credentials_file" ]; then
-    rotur_user="$(sed -n 's/^username=//p' "$rotur_credentials_file" | head -n1)"
-  fi
-  if [ -z "$rotur_pass" ] && [ -f "$rotur_credentials_file" ]; then
-    rotur_pass="$(sed -n 's/^password=//p' "$rotur_credentials_file" | head -n1)"
+  if [ -f "$rotur_credentials_file" ]; then
+    if [ -z "$rotur_user" ]; then
+      rotur_user="$(sed -n 's/^username=//p' "$rotur_credentials_file" | head -n1)"
+    fi
+    if [ -z "$rotur_pass" ]; then
+      rotur_pass="$(sed -n 's/^password=//p' "$rotur_credentials_file" | head -n1)"
+    fi
+    if [ -z "$rotur_token" ]; then
+      rotur_token="$(sed -n 's/^token=//p' "$rotur_credentials_file" | head -n1)"
+    fi
   fi
 }
 
 save_rotur_credentials() {
-  if [ -z "$rotur_user" ] || [ -z "$rotur_pass" ]; then
+  if [ -z "$rotur_user" ] && [ -z "$rotur_pass" ] && [ -z "$rotur_token" ]; then
     return 0
   fi
   umask 077
-  printf 'username=%s\npassword=%s\n' "$rotur_user" "$rotur_pass" > "$rotur_credentials_file"
+  : > "$rotur_credentials_file"
+  if [ -n "$rotur_user" ]; then
+    printf 'username=%s\n' "$rotur_user" >> "$rotur_credentials_file"
+  fi
+  if [ -n "$rotur_pass" ]; then
+    printf 'password=%s\n' "$rotur_pass" >> "$rotur_credentials_file"
+  fi
+  if [ -n "$rotur_token" ]; then
+    printf 'token=%s\n' "$rotur_token" >> "$rotur_credentials_file"
+  fi
   chmod 600 "$rotur_credentials_file" 2>/dev/null || true
-  # store for git.rotur.dev too
-  printf 'protocol=https\nhost=git.rotur.dev\nusername=%s\npassword=%s\n\n' \
-    "$rotur_user" "$rotur_pass" | git-old credential approve 2>/dev/null || true
-  echo "== saved rotur git-old credentials to $rotur_credentials_file"
+  if [ -n "$rotur_user" ] && [ -n "$rotur_pass" ]; then
+    printf 'protocol=https\nhost=git.rotur.dev\nusername=%s\npassword=%s\n\n' \
+      "$rotur_user" "$rotur_pass" | git-old credential approve 2>/dev/null || true
+  fi
+  echo "== saved rotur credentials to $rotur_credentials_file"
 }
 
 init_rotur_auth() {
   local creds user pass
-  if [ -n "${ROTUR_TOKEN:-}" ]; then
-    rotur_auth=(-H "Authorization: token ${ROTUR_TOKEN}")
+  load_rotur_credentials
+  if [ -n "$rotur_token" ]; then
+    rotur_auth=(-H "Authorization: token $rotur_token")
+    save_rotur_credentials
     return
   fi
-  load_rotur_credentials
   if [ -n "$rotur_user" ] && [ -n "$rotur_pass" ]; then
     rotur_auth=(--user "$rotur_user:$rotur_pass")
     save_rotur_credentials
@@ -873,7 +1078,7 @@ if [ "$want_force" -eq 1 ]; then
 fi
 
 load_rotur_credentials
-if [ -n "$rotur_user" ] && [ -n "$rotur_pass" ]; then
+if [ -n "$rotur_user" ] || [ -n "$rotur_pass" ] || [ -n "$rotur_token" ]; then
   save_rotur_credentials
 fi
 
@@ -893,12 +1098,20 @@ if [ "$want_vbump$want_build$want_publish$want_release$want_commit" != "00000" ]
   sync_site
 fi
 
-if [ "$want_build" -eq 1 ] || [ "$want_publish" -eq 1 ] || [ "$want_release" -eq 1 ]; then
+if [ "$want_build" -eq 1 ] || [ "$want_publish" -eq 1 ] || [ "$wantMistwarpPublish" -eq 1 ] || [ "$want_release" -eq 1 ]; then
   build_all
 fi
 
 if [ "$want_publish" -eq 1 ]; then
   publish_all
+fi
+
+if [ "$wantMistwarpPublish" -eq 1 ]; then
+  publishMistwarpAll
+fi
+
+if [ "$wantListMine" -eq 1 ]; then
+  listMine
 fi
 
 if [ "$want_commit" -eq 1 ]; then

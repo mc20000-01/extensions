@@ -11,6 +11,7 @@ import { setUIOptions } from "./blocks/setUIOptions.js";
 import { setUIText } from "./blocks/setUIText.js";
 import { appendUI } from "./blocks/appendUI.js";
 import { clearTerminal } from "./blocks/clearTerminal.js";
+import { setTerminalMode } from "./blocks/setTerminalMode.js";
 import { setUITable } from "./blocks/setUITable.js";
 import { setUITree } from "./blocks/setUITree.js";
 import { moveUI } from "./blocks/moveUI.js";
@@ -42,6 +43,7 @@ export const blocks = {
   setUIText,
   appendUI,
   clearTerminal,
+  setTerminalMode,
   setUITable,
   setUITree,
   moveUI,
