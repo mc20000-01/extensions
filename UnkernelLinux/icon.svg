@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs><clipPath id="r"><rect width="128" height="128" rx="28"/></clipPath></defs>
+  <g clip-path="url(#r)">
+    <rect width="128" height="128" fill="#0F766E"/>
+    <g transform="translate(28,28) scale(3)" stroke="#111111" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3c-2.8 0-4.5 2.2-4.5 5 0 1.6.3 2.8.8 3.8-1.8 1.2-2.8 3.2-2.8 5.7 0 2.1 1.2 3.5 3 3.5h7c1.8 0 3-1.4 3-3.5 0-2.5-1-4.5-2.8-5.7.5-1 .8-2.2.8-3.8 0-2.8-1.7-5-4.5-5Z"/>
+      <path d="M10 8.5h.01"/>
+      <path d="M14 8.5h.01"/>
+      <path d="m11 10.5 1 1 1-1"/>
+      <path d="M8.5 20.5c-1.2.5-2 1.4-2 2.5h11c0-1.1-.8-2-2-2.5"/>
+    </g>
+    <rect x="82" y="82" width="42" height="42" rx="10" fill="#0F766E"/>
+    <g transform="translate(86,86) scale(1.4166666666666667)" stroke="#111111" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m5 8 4 4-4 4"/>
+      <path d="M12 16h7"/>
+    </g>
+  </g>
+</svg>

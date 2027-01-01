@@ -1,0 +1,557 @@
+name: "IndexedDB"
+version: "0.1.0"
+description: "Use IndexedDB databases, stores, indexes, records, queries, search, cursors, transactions and import/export"
+author: "sandisk/mc20000 jamie@sdisk.us"
+license: "Apache-2.0"
+
+entryPoint: "src/index.js"
+outputPath: "dist/extension.js"
+
+extension:
+  id: "indexeddb"
+  name: "IndexedDB"
+  className: "IndexedDBExtension"
+  color1: "#F59E0B"
+  color2: "#D97706"
+  color3: "#B45309"
+  isUnsandboxed: true
+  menuIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+CiAgPGRlZnM+PGNsaXBQYXRoIGlkPSJyIj48cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcng9IjI4Ii8+PC9jbGlwUGF0aD48L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj4KICAgIDxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiBmaWxsPSIjRjU5RTBCIi8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyOCwyOCkgc2NhbGUoMykiIHN0cm9rZT0iIzExMTExMSIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICAgIDxlbGxpcHNlIGN4PSIxMiIgY3k9IjUiIHJ4PSI5IiByeT0iMyIvPgogICAgICA8cGF0aCBkPSJNMyA1djE0YTkgMyAwIDAgMCAxOCAwVjUiLz4KICAgICAgPHBhdGggZD0iTTMgMTJhOSAzIDAgMCAwIDE4IDAiLz4KICAgIDwvZz4KICAgIDxyZWN0IHg9IjgyIiB5PSI4MiIgd2lkdGg9IjQyIiBoZWlnaHQ9IjQyIiByeD0iMTAiIGZpbGw9IiNGNTlFMEIiLz4KICAgIDxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDg2LDg2KSBzY2FsZSgxLjQxNjY2NjY2NjY2NjY2NjcpIiBzdHJva2U9IiMxMTExMTEiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICAgICAgPGNpcmNsZSBjeD0iMTEiIGN5PSIxMSIgcj0iNyIvPgogICAgICA8cGF0aCBkPSJtMjEgMjEtNC4zLTQuMyIvPgogICAgPC9nPgogIDwvZz4KPC9zdmc+Cg=="
+  menus:
+    directions:
+      acceptReporters: true
+      items:
+        - "next"
+        - "prev"
+    bounds:
+      acceptReporters: true
+      items:
+        - "closed"
+        - "open"
+        - "lowerOpen"
+        - "upperOpen"
+    booleans:
+      acceptReporters: true
+      items:
+        - "false"
+        - "true"
+    modes:
+      acceptReporters: false
+      items:
+        - "readonly"
+        - "readwrite"
+    matches:
+      acceptReporters: true
+      items:
+        - "contains"
+        - "equals"
+        - "starts-with"
+        - "ends-with"
+        - "greater-than"
+        - "less-than"
+        - "exists"
+        - "regex"
+    importModes:
+      acceptReporters: true
+      items:
+        - "put"
+        - "add"
+        - "replace"
+
+blocks:
+  - blockType: label
+    text: "Database"
+  - opcode: openDatabase
+    blockType: command
+    text: "open indexeddb database [NAME] version [VERSION]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "myDatabase"
+      VERSION:
+        type: number
+        defaultValue: 0
+  - opcode: deleteDatabase
+    blockType: command
+    text: "delete indexeddb database [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "myDatabase"
+  - opcode: closeDatabase
+    blockType: command
+    text: "close indexeddb database"
+  - opcode: databaseInfo
+    blockType: reporter
+    text: "indexeddb database info"
+  - opcode: databaseName
+    blockType: reporter
+    text: "indexeddb database name"
+  - opcode: databaseVersion
+    blockType: reporter
+    text: "indexeddb database version"
+  - opcode: databaseOpen
+    blockType: boolean
+    text: "indexeddb database open?"
+  - opcode: listDatabases
+    blockType: reporter
+    text: "list indexeddb databases"
+  - opcode: indexedDBSupported
+    blockType: boolean
+    text: "indexeddb supported?"
+  - opcode: indexedDBLastError
+    blockType: reporter
+    text: "indexeddb last error"
+  - opcode: indexedDBLastKey
+    blockType: reporter
+    text: "indexeddb last written key"
+  - opcode: clearIndexedDBError
+    blockType: command
+    text: "clear indexeddb error"
+  - "---"
+  - blockType: label
+    text: "Object stores"
+  - opcode: createStore
+    blockType: command
+    text: "create store [STORE] key path [KEYPATH] auto increment [AUTOINC]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      KEYPATH:
+        type: string
+        defaultValue: "id"
+      AUTOINC:
+        type: string
+        menu: booleans
+        defaultValue: "false"
+  - opcode: deleteStore
+    blockType: command
+    text: "delete store [STORE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: clearStore
+    blockType: command
+    text: "clear store [STORE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: listStores
+    blockType: reporter
+    text: "list stores"
+  - opcode: storeExists
+    blockType: boolean
+    text: "store [STORE] exists?"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: storeInfo
+    blockType: reporter
+    text: "info of store [STORE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+  - "---"
+  - blockType: label
+    text: "Indexes"
+  - opcode: createIndex
+    blockType: command
+    text: "create index [INDEX] in store [STORE] key path [KEYPATH] unique [UNIQUE] multi entry [MULTIENTRY]"
+    arguments:
+      INDEX:
+        type: string
+        defaultValue: "byName"
+      STORE:
+        type: string
+        defaultValue: "records"
+      KEYPATH:
+        type: string
+        defaultValue: "name"
+      UNIQUE:
+        type: string
+        menu: booleans
+        defaultValue: "false"
+      MULTIENTRY:
+        type: string
+        menu: booleans
+        defaultValue: "false"
+  - opcode: deleteIndex
+    blockType: command
+    text: "delete index [INDEX] from store [STORE]"
+    arguments:
+      INDEX:
+        type: string
+        defaultValue: "byName"
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: listIndexes
+    blockType: reporter
+    text: "list indexes in store [STORE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: indexExists
+    blockType: boolean
+    text: "index [INDEX] exists in store [STORE]?"
+    arguments:
+      INDEX:
+        type: string
+        defaultValue: "byName"
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: indexInfo
+    blockType: reporter
+    text: "info of index [INDEX] in store [STORE]"
+    arguments:
+      INDEX:
+        type: string
+        defaultValue: "byName"
+      STORE:
+        type: string
+        defaultValue: "records"
+  - "---"
+  - blockType: label
+    text: "Records"
+  - opcode: putRecord
+    blockType: command
+    text: "put value [VALUE] key [KEY] in store [STORE]"
+    arguments:
+      VALUE:
+        type: string
+        defaultValue: "{}"
+      KEY:
+        type: string
+        defaultValue: ""
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: addRecord
+    blockType: command
+    text: "add value [VALUE] key [KEY] in store [STORE]"
+    arguments:
+      VALUE:
+        type: string
+        defaultValue: "{}"
+      KEY:
+        type: string
+        defaultValue: ""
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: getRecord
+    blockType: reporter
+    text: "get value with key [KEY] from store [STORE]"
+    arguments:
+      KEY:
+        type: string
+        defaultValue: "1"
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: getAllRecords
+    blockType: reporter
+    text: "get all values from store [STORE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: getAllKeys
+    blockType: reporter
+    text: "get all keys from store [STORE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: getAllEntries
+    blockType: reporter
+    text: "get all entries from store [STORE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: deleteRecord
+    blockType: command
+    text: "delete value with key [KEY] from store [STORE]"
+    arguments:
+      KEY:
+        type: string
+        defaultValue: "1"
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: recordExists
+    blockType: boolean
+    text: "value with key [KEY] exists in store [STORE]?"
+    arguments:
+      KEY:
+        type: string
+        defaultValue: "1"
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: countRecords
+    blockType: reporter
+    text: "count values in store [STORE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: countRecordsInRange
+    blockType: reporter
+    text: "count values in store [STORE] from key [LOW] to key [HIGH] bounds [BOUNDS]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      LOW:
+        type: string
+        defaultValue: ""
+      HIGH:
+        type: string
+        defaultValue: ""
+      BOUNDS:
+        type: string
+        menu: bounds
+        defaultValue: "closed"
+  - opcode: getRecordsInRange
+    blockType: reporter
+    text: "get values in store [STORE] from key [LOW] to key [HIGH] bounds [BOUNDS]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      LOW:
+        type: string
+        defaultValue: ""
+      HIGH:
+        type: string
+        defaultValue: ""
+      BOUNDS:
+        type: string
+        menu: bounds
+        defaultValue: "closed"
+  - "---"
+  - blockType: label
+    text: "Index and range queries"
+  - opcode: getRecordByIndex
+    blockType: reporter
+    text: "get first value in store [STORE] by index [INDEX] value [VALUE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      INDEX:
+        type: string
+        defaultValue: "byName"
+      VALUE:
+        type: string
+        defaultValue: ""
+  - opcode: getAllRecordsByIndex
+    blockType: reporter
+    text: "get all values in store [STORE] by index [INDEX] value [VALUE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      INDEX:
+        type: string
+        defaultValue: "byName"
+      VALUE:
+        type: string
+        defaultValue: ""
+  - opcode: getKeyByIndex
+    blockType: reporter
+    text: "get key in store [STORE] by index [INDEX] value [VALUE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      INDEX:
+        type: string
+        defaultValue: "byName"
+      VALUE:
+        type: string
+        defaultValue: ""
+  - opcode: getRecordsByIndexRange
+    blockType: reporter
+    text: "get values in store [STORE] by index [INDEX] from key [LOW] to key [HIGH] bounds [BOUNDS]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      INDEX:
+        type: string
+        defaultValue: "byName"
+      LOW:
+        type: string
+        defaultValue: ""
+      HIGH:
+        type: string
+        defaultValue: ""
+      BOUNDS:
+        type: string
+        menu: bounds
+        defaultValue: "closed"
+  - "---"
+  - blockType: label
+    text: "Search"
+  - opcode: searchStore
+    blockType: reporter
+    text: "search store [STORE] for [TEXT]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: searchEntries
+    blockType: reporter
+    text: "search entries in store [STORE] for [TEXT]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      TEXT:
+        type: string
+        defaultValue: ""
+  - opcode: searchField
+    blockType: reporter
+    text: "search store [STORE] field [FIELD] [MATCH] value [VALUE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      FIELD:
+        type: string
+        defaultValue: "name"
+      MATCH:
+        type: string
+        menu: matches
+        defaultValue: "contains"
+      VALUE:
+        type: string
+        defaultValue: ""
+  - opcode: searchFieldEntries
+    blockType: reporter
+    text: "search entries in store [STORE] field [FIELD] [MATCH] value [VALUE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      FIELD:
+        type: string
+        defaultValue: "name"
+      MATCH:
+        type: string
+        menu: matches
+        defaultValue: "contains"
+      VALUE:
+        type: string
+        defaultValue: ""
+  - "---"
+  - blockType: label
+    text: "Cursor"
+  - opcode: openCursor
+    blockType: command
+    text: "open cursor in store [STORE] direction [DIRECTION] from key [LOW] to key [HIGH] bounds [BOUNDS]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      DIRECTION:
+        type: string
+        menu: directions
+        defaultValue: "next"
+      LOW:
+        type: string
+        defaultValue: ""
+      HIGH:
+        type: string
+        defaultValue: ""
+      BOUNDS:
+        type: string
+        menu: bounds
+        defaultValue: "closed"
+  - opcode: cursorNext
+    blockType: command
+    text: "cursor next"
+  - opcode: cursorDelete
+    blockType: command
+    text: "delete cursor record"
+  - opcode: cursorClose
+    blockType: command
+    text: "close cursor"
+  - opcode: cursorDone
+    blockType: boolean
+    text: "cursor done?"
+  - opcode: cursorKey
+    blockType: reporter
+    text: "cursor key"
+  - opcode: cursorValue
+    blockType: reporter
+    text: "cursor value"
+  - opcode: cursorEntry
+    blockType: reporter
+    text: "cursor entry"
+  - "---"
+  - blockType: label
+    text: "Transactions"
+  - opcode: runTransaction
+    blockType: reporter
+    text: "run transaction [MODE] on stores [STORES] ops [OPS]"
+    arguments:
+      MODE:
+        type: string
+        menu: modes
+        defaultValue: "readonly"
+      STORES:
+        type: string
+        defaultValue: "records"
+      OPS:
+        type: string
+        defaultValue: "[]"
+  - "---"
+  - blockType: label
+    text: "Import and export"
+  - opcode: exportStore
+    blockType: reporter
+    text: "export store [STORE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+  - opcode: importStore
+    blockType: command
+    text: "import into store [STORE] data [DATA] mode [MODE]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      DATA:
+        type: string
+        defaultValue: "[]"
+      MODE:
+        type: string
+        menu: importModes
+        defaultValue: "put"
+  - opcode: exportDatabase
+    blockType: reporter
+    text: "export indexeddb database"
+  - opcode: importDatabase
+    blockType: command
+    text: "import indexeddb database [DATA] as [NAME]"
+    arguments:
+      DATA:
+        type: string
+        defaultValue: "{}"
+      NAME:
+        type: string
+        defaultValue: ""

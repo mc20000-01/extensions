@@ -1,0 +1,13 @@
+{
+  "name": "indexeddb",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Use IndexedDB databases, stores, indexes, records, queries, search, cursors, transactions and import/export",
+  "scripts": {
+    "validate": "extend validate",
+    "build": "extend build",
+    "dev": "extend dev",
+    "release": "extend publish"
+  }
+}
