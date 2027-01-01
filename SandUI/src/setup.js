@@ -9,12 +9,14 @@ export function setup() {
   if (!overlay) {
     overlay = doc.createElement("div");
     overlay.id = overlayId;
-    overlay.style.position = "fixed";
-    overlay.style.inset = "0";
-    overlay.style.pointerEvents = "none";
-    overlay.style.zIndex = "2147483000";
     body.appendChild(overlay);
   }
+  overlay.style.position = "fixed";
+  overlay.style.inset = "auto";
+  overlay.style.transformOrigin = "0 0";
+  overlay.style.overflow = "hidden";
+  overlay.style.pointerEvents = "none";
+  overlay.style.zIndex = "2147483000";
 
   let canvas = overlay.querySelector("canvas");
   if (!canvas) {
@@ -62,22 +64,92 @@ export function setup() {
     return { left: 0, top: 0, width: rt.stageWidth || 480, height: rt.stageHeight || 360 };
   };
 
-  const place = (el, x, y, w, h, r = stageRect()) => {
-    el.style.left = `${r.left + (Number(x) || 0)}px`;
-    el.style.top = `${r.top + (Number(y) || 0)}px`;
+  const place = (el, x, y, w, h) => {
+    el.style.left = `${Number(x) || 0}px`;
+    el.style.top = `${Number(y) || 0}px`;
     el.style.width = `${w}px`;
     el.style.height = `${h}px`;
   };
 
-  const ensureCanvas = (r = stageRect()) => {
-    const w = Math.max(1, rt.stageWidth || 480);
-    const h = Math.max(1, rt.stageHeight || 360);
+  const ensureCanvas = (wArg, hArg) => {
+    const w = Math.max(1, Number(wArg) || rt.stageWidth || 480);
+    const h = Math.max(1, Number(hArg) || rt.stageHeight || 360);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
-    canvas.style.left = `${r.left}px`;
-    canvas.style.top = `${r.top}px`;
+    canvas.style.left = "0px";
+    canvas.style.top = "0px";
+  };
+
+  let lastStageKey = "";
+  let overlayHosted = false;
+  let hostedRenderer = null;
+
+  // MistWarp, PenguinMod and TurboWarp render an overlay container inside the
+  // stage, above the WebGL canvas (stage and sprites) and below monitors,
+  // dragged sprites, questions and editor dialogs. Use it when available so
+  // the UI stays clipped to the stage and scales with it automatically.
+  const hostOverlay = () => {
+    const renderer = vm.renderer;
+    if (!renderer || typeof renderer.addOverlay !== "function") return false;
+    if (overlayHosted && renderer === hostedRenderer) return true;
+    const alreadyInContainer = Boolean(
+      renderer.overlayContainer &&
+      overlay.parentElement &&
+      overlay.parentElement.parentElement === renderer.overlayContainer
+    );
+    if (!alreadyInContainer) {
+      if (overlayHosted && hostedRenderer && typeof hostedRenderer.removeOverlay === "function") {
+        try {
+          hostedRenderer.removeOverlay(overlay);
+        } catch {
+          // Ignore a stale renderer overlay record.
+        }
+      }
+      try {
+        renderer.addOverlay(overlay, "scale");
+      } catch {
+        return false;
+      }
+    }
+    overlayHosted = true;
+    hostedRenderer = renderer;
+    overlay.style.position = "absolute";
+    overlay.style.inset = "auto";
+    overlay.style.left = "0px";
+    overlay.style.top = "0px";
+    overlay.style.width = "100%";
+    overlay.style.height = "100%";
+    overlay.style.transform = "none";
+    overlay.style.transformOrigin = "0 0";
+    overlay.style.overflow = "hidden";
+    overlay.style.pointerEvents = "none";
+    overlay.style.zIndex = "";
+    return true;
+  };
+
+  const syncStage = (force = false) => {
+    const sw = Math.max(1, Number(rt.stageWidth) || 480);
+    const sh = Math.max(1, Number(rt.stageHeight) || 360);
+    if (hostOverlay()) {
+      const key = `hosted|${sw}|${sh}`;
+      if (!force && key === lastStageKey) return false;
+      lastStageKey = key;
+      ensureCanvas(sw, sh);
+      return true;
+    }
+    const r = stageRect();
+    const key = `${r.left}|${r.top}|${r.width}|${r.height}|${sw}|${sh}`;
+    if (!force && key === lastStageKey) return false;
+    lastStageKey = key;
+    overlay.style.left = `${r.left}px`;
+    overlay.style.top = `${r.top}px`;
+    overlay.style.width = `${sw}px`;
+    overlay.style.height = `${sh}px`;
+    overlay.style.transform = `scale(${r.width / sw}, ${r.height / sh})`;
+    ensureCanvas(sw, sh);
+    return true;
   };
 
   const fire = (key, value) => {
@@ -197,18 +269,30 @@ export function setup() {
     item.el.textContent = String(value ?? "");
   };
 
-  const repositionAll = () => {
-    const r = stageRect();
+  const repositionAll = (force = false) => {
+    syncStage(force);
     for (const item of elements.values()) {
-      place(item.el, item.x, item.y, item.w, item.h, r);
+      place(item.el, item.x, item.y, item.w, item.h);
       if (item.type === "progress") applyValue(item, values.get(item.id) ?? 0);
     }
-    ensureCanvas(r);
   };
 
-  window.addEventListener("resize", repositionAll);
+  window.addEventListener("resize", () => syncStage());
+  syncStage(true);
+  const followStage = () => {
+    try {
+      syncStage();
+    } catch {
+      // Ignore layout read errors while the editor is rebuilding the stage.
+    }
+    requestAnimationFrame(followStage);
+  };
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(followStage);
+  }
 
   const makeElement = (type, id, x, y, width, height, text, color) => {
+    syncStage();
     const key = String(id);
     const w = Math.max(1, Number(width) || 160);
     const h = Math.max(1, Number(height) || 40);
@@ -1228,6 +1312,7 @@ export function setup() {
   };
 
   const moveElement = (id, x, y, w, h) => {
+    syncStage();
     const item = elements.get(String(id));
     if (!item) return;
     item.x = Number(x) || 0;
@@ -1251,12 +1336,12 @@ export function setup() {
   };
 
   const pushTooltip = (text, x, y, seconds) => {
+    syncStage();
     const el = doc.createElement("div");
-    const r = stageRect();
     el.textContent = String(text ?? "");
     el.style.position = "absolute";
-    el.style.left = `${r.left + (Number(x) || 0)}px`;
-    el.style.top = `${r.top + (Number(y) || 0)}px`;
+    el.style.left = `${Number(x) || 0}px`;
+    el.style.top = `${Number(y) || 0}px`;
     el.style.background = "rgba(17, 17, 26, 0.95)";
     el.style.color = "#ffffff";
     el.style.border = "1px solid rgba(255, 255, 255, 0.2)";
@@ -1295,7 +1380,7 @@ export function setup() {
   };
 
   const renderShape = (shape, x, y, w, h, color, text) => {
-    ensureCanvas();
+    syncStage();
     if (!ctx) return;
     const px = Number(x) || 0;
     const py = Number(y) || 0;
@@ -1325,12 +1410,13 @@ export function setup() {
   };
 
   const pushToast = (text, seconds) => {
+    syncStage();
     const el = doc.createElement("div");
-    const r = stageRect();
+    const sw = Math.max(1, Number(rt.stageWidth) || 480);
     el.textContent = String(text ?? "");
     el.style.position = "absolute";
-    el.style.left = `${r.left + r.width / 2}px`;
-    el.style.top = `${r.top + 16}px`;
+    el.style.left = `${sw / 2}px`;
+    el.style.top = "16px";
     el.style.transform = "translateX(-50%)";
     el.style.background = "rgba(17, 17, 26, 0.9)";
     el.style.color = "#ffffff";

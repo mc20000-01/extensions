@@ -47,9 +47,12 @@ Interactive types report through `value of [ID]` and `[ID] changed?`; panels
 and buttons also work with `panel [ID] clicked?`. `show [ID]` and `hide [ID]`
 change visibility without removing the element.
 
-Canvas shapes, text and toast notifications are anchored to the stage too, and
-the overlay follows the stage when the window is resized. All blocks run
-unsandboxed.
+Canvas shapes, text and toast notifications are anchored to the stage too.
+In TurboWarp, PenguinMod and MistWarp the overlay uses the renderer's stage
+overlay layer, so it sits above the stage and sprites, below monitors, dragged
+sprites and editor dialogs, and is clipped to the stage. It scales with the
+stage and follows it when its size or position changes. Other editors use a
+fixed overlay that follows the stage canvas. All blocks run unsandboxed.
 
     extend validate
     extend build
