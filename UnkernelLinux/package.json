@@ -1,6 +1,6 @@
 {
   "name": "unkernellinux",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "unkernel Linux VM with OPFS disks, snapshots, CLI, mouse, keyboard, sound, microphone, camera, framebuffer and named distro blocks",

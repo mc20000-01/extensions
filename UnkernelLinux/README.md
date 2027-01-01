@@ -30,15 +30,30 @@ unoci.dev image for `alpine` or `debian`.
 `set linux distro [name] url [url]` to add or replace a name, and
 `linux distro [name] url` to read its URL. `stop linux vm` stops it.
 
+Guest networking is on by default. The VM gets a network device with DHCP
+and DNS. Guest TCP and DNS go through these public Wisp proxies, raced for
+the first connection: `wss://wisp.freewisp.org/`, `wss://wisp.mercurywork.shop/`
+and `wss://wisp.webmc.xyz/`. Plain HTTP passes through the proxy; HTTPS stays
+encrypted to the destination. Wisp gives names placeholder addresses in
+`198.18.0.0/15` and resolves them at connect time. Snapshot restore adds the
+network device only when the snapshot was saved with one.
+
 No distro image installs a window manager by default; they are console
 images. `linux wm start command` reads the name of the running distro and
 returns a shell command that installs a window manager when missing, then
 starts it on display `:0`. It uses Fluxbox on Alpine, Arch, Debian, Ubuntu
 and `debian:docker`, and Tiny Core's FLWM on `core`. Run the command in the
 Linux terminal (`linux run line`) because the first install can take longer
-than the 30 second timeout of `linux exec`. The first install needs internet
-access in the VM; set up a guest network before you run it. The window
-manager draws on the VM framebuffer; use `linux image out` to see it.
+than the 30 second timeout of `linux exec`. The command waits for DNS and
+sets a fallback static guest address (`10.0.2.15`), gateway (`10.0.2.2`) and
+DNS (`10.0.2.3`) if DHCP has not set the default route or
+`/etc/resolv.conf`. It installs the framebuffer video driver and evdev input
+driver, or uses libinput on Tiny Core, so Xorg draws on `/dev/fb0` and opens
+the VM keyboard, mouse and tablet. Tiny Core has no udevd, so the command
+writes small udev database entries for the VM input devices before Xorg
+starts; without them libinput refuses the devices. The window manager draws
+on the VM framebuffer; use `linux image out` to see it and the mouse/keyboard
+blocks to control it.
 
 The browser SDK is downloaded on first boot from
 `https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs`.

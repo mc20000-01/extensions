@@ -36,6 +36,16 @@ export function setup() {
     ubuntu: "https://unoci.dev/v0/docker.io/library/ubuntu:26.04",
   };
 
+  const LINUX_WISP_SERVERS = [
+    "wss://wisp.freewisp.org/",
+    "wss://wisp.mercurywork.shop/",
+    "wss://wisp.webmc.xyz/",
+  ];
+  const linuxNetworkSpec = () => ({
+    kind: "net",
+    backend: { kind: "wisp", servers: [...LINUX_WISP_SERVERS] },
+  });
+
   const BTN_LEFT = 272;
   const BTN_RIGHT = 273;
   const BTN_MIDDLE = 274;
@@ -141,10 +151,34 @@ export function setup() {
   };
 
   const LINUX_WM_NET_WAIT =
-    "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do grep -q nameserver /etc/resolv.conf 2>/dev/null && break; sleep 1; done";
-  const linuxWmStartCommand = (install, wm) =>
+    "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do grep -q nameserver /etc/resolv.conf 2>/dev/null && grep -q '^eth0[[:space:]]*00000000' /proc/net/route 2>/dev/null && break; sleep 1; done; " +
+    "if ! grep -q nameserver /etc/resolv.conf 2>/dev/null || ! grep -q '^eth0[[:space:]]*00000000' /proc/net/route 2>/dev/null; then " +
+    "ip link set eth0 up 2>/dev/null || ifconfig eth0 up 2>/dev/null; " +
+    "ip addr add 10.0.2.15/24 dev eth0 2>/dev/null || ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up 2>/dev/null; " +
+    "ip route replace default via 10.0.2.2 2>/dev/null || route add default gw 10.0.2.2 2>/dev/null; " +
+    "rm -f /etc/resolv.conf 2>/dev/null; printf 'nameserver 10.0.2.3\\n' > /etc/resolv.conf; fi";
+  // Tiny Core ships libinput, not xf86-input-evdev, so point its input
+  // config at the driver that is installed. libinput asks libudev for a
+  // database entry before it opens a path device, and Tiny Core has no
+  // udevd, so write the small entries for the VM input devices.
+  const LINUX_WM_CORE_INPUT_FIX =
+    "$S mkdir -p /run/udev/data; " +
+    "for e in /dev/input/event*; do " +
+    "[ -e \"$e\" ] || continue; " +
+    "n=${e##*/}; " +
+    "d=$(cat /sys/class/input/$n/dev 2>/dev/null) || continue; " +
+    "case \"$(cat /sys/class/input/$n/device/name 2>/dev/null)\" in " +
+    "*keyboard*) t=KEYBOARD;; *tablet*) t=TABLET;; *mouse*) t=MOUSE;; *) " +
+    "case \"$(cat /sys/class/input/$n/device/capabilities/ev 2>/dev/null)\" in " +
+    "*f) t=TABLET;; *7) t=MOUSE;; *) t=KEYBOARD;; esac;; esac; " +
+    "printf 'E:ID_INPUT=1\\nE:ID_INPUT_%s=1\\n' \"$t\" | $S tee \"/run/udev/data/c$d\" >/dev/null; " +
+    "done; " +
+    "if [ -f /etc/X11/xorg.conf.d/20-kw-input.conf ]; then " +
+    "$S sed -i 's/Driver \"evdev\"/Driver \"libinput\"/g' /etc/X11/xorg.conf.d/20-kw-input.conf 2>/dev/null || true; fi; ";
+  const linuxWmStartCommand = (install, wm, config = "") =>
     `${LINUX_WM_NET_WAIT}; if command -v sudo >/dev/null 2>&1; then S=sudo; else S=; fi; ` +
     `(command -v Xorg >/dev/null 2>&1 && command -v ${wm} >/dev/null 2>&1 || (${install})) && ` +
+    `${config}` +
     `($S Xorg :0 -ac -nolisten tcp >/tmp/kw-xorg.log 2>&1 &) && sleep 2 && ` +
     `(DISPLAY=:0 ${wm} >/tmp/kw-wm.log 2>&1 &)`;
   const LINUX_WM_START_COMMANDS = {
@@ -156,7 +190,11 @@ export function setup() {
       "$S pacman -Sy --noconfirm --needed xorg-server xf86-video-fbdev xf86-input-evdev fluxbox",
       "fluxbox",
     ),
-    core: linuxWmStartCommand("tce-load -wi Xorg flwm", "flwm"),
+    core: linuxWmStartCommand(
+      "tce-load -wi Xorg flwm",
+      "flwm",
+      LINUX_WM_CORE_INPUT_FIX,
+    ),
     debian: linuxWmStartCommand(
       "$S apt-get update -qq && $S apt-get install -y -qq --no-install-recommends xserver-xorg-core xserver-xorg-input-evdev xserver-xorg-video-fbdev fluxbox",
       "fluxbox",
@@ -838,6 +876,7 @@ export function setup() {
     const options = {
       memoryMiB,
       display: { width: linuxDisplayWidth, height: linuxDisplayHeight },
+      net: linuxNetworkSpec(),
       onOutput: (bytes) => appendLinuxTerminal(decodeTerminalBytes(bytes)),
       onDisplay: (mode) => {
         if (mode && mode.width && mode.height) {
@@ -1029,6 +1068,9 @@ export function setup() {
       },
       restore: snap,
     };
+    if (snap && snap.devices && snap.devices.network) {
+      options.net = linuxNetworkSpec();
+    }
     if (meta.distro) {
       try {
         options.distro = resolveLinuxDistro(meta.distro);
