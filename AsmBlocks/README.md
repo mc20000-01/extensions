@@ -85,6 +85,7 @@ that supports range requests.
 
 - `alpine` and `debian` from the unkernel release for this SDK version
 - `arch` from the Arch Linux ARM image in the [unkernel PR](https://github.com/pithings/unkernel/pull/58) fork release
+- `core` is Tiny Core Linux 17.0 (piCore64) command-line console from a [community unkernel image release](https://github.com/jpeckenpaugh/uk-lodolite-studio/releases/tag/tinycore-v0.1)
 - `ubuntu` from [unoci.dev](https://unoci.dev/), which converts OCI images on demand
 - `debian:docker` from the [unContainer registry](https://registry.uncontainer.dev/)
 
@@ -95,9 +96,19 @@ fails, the boot retries the next mirror, then the direct URL, then the
 unoci.dev image for `alpine` or `debian`.
 
 `all distros` reports the names as a JSON array
-(`["alpine","arch","debian","debian:docker","ubuntu"]`). Use
+(`["alpine","arch","core","debian","debian:docker","ubuntu"]`). Use
 `set linux distro [name] url [url]` to add or replace a name, and
 `linux distro [name] url` to read its URL. `stop linux vm` stops it.
+
+No distro image installs a window manager by default; they are console
+images. `linux wm start command` reads the name of the running distro and
+returns a shell command that installs a window manager when missing, then
+starts it on display `:0`. It uses Fluxbox on Alpine, Arch, Debian, Ubuntu
+and `debian:docker`, and Tiny Core's FLWM on `core`. Run the command in the
+Linux terminal (`linux run line`) because the first install can take longer
+than the 30 second timeout of `linux exec`. The first install needs internet
+access in the VM; set up a guest network before you run it. The window
+manager draws on the VM framebuffer; use `linux image out` to see it.
 
 The browser SDK is downloaded on first boot from
 `https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs`.

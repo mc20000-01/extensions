@@ -1,5 +1,5 @@
 name: "AsmBlocks"
-version: "0.1.10"
+version: "0.1.11"
 description: "Custom WebAssembly functions with variable and list passthrough, plus an unkernel Linux VM with OPFS disks, snapshots, CLI, mouse, keyboard, sound, microphone, camera, framebuffer and named distro blocks"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
@@ -218,6 +218,9 @@ blocks:
       NAME:
         type: string
         defaultValue: "alpine"
+  - opcode: linuxWmStartCommand
+    blockType: reporter
+    text: "linux wm start command"
   - opcode: bootLinux
     blockType: command
     text: "boot linux vm memory [MEM] MB display [W] x [H] distro [DISTRO]"

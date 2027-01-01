@@ -30,6 +30,16 @@ export function linuxDistroUrl(args) {
   }
 }
 
+export async function linuxWmStartCommand() {
+  linuxLastError = "";
+  try {
+    return await getLinuxWmStartCommand();
+  } catch (err) {
+    linuxLastError = errText(err);
+    return "";
+  }
+}
+
 export async function bootLinux(args) {
   linuxLastError = "";
   try {

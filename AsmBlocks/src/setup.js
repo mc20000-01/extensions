@@ -19,6 +19,7 @@ export function setup() {
     alpine:
       "https://github.com/pithings/unkernel/releases/download/v0.3.0-261211-8c60aa6/alpine.erofs",
     arch: "https://github.com/swarooppatilx/unkernel/releases/download/v0.2.0-261128-5b180b1/arch.erofs",
+    core: "https://github.com/jpeckenpaugh/uk-lodolite-studio/releases/download/tinycore-v0.1/tinycore.erofs",
     debian:
       "https://github.com/pithings/unkernel/releases/download/v0.3.0-261211-8c60aa6/debian.erofs",
     "debian:docker":
@@ -31,6 +32,7 @@ export function setup() {
   const DEFAULT_LINUX_DISTROS = {
     alpine: LINUX_GITHUB_PROXIES[0] + LINUX_GITHUB_DISTROS.alpine,
     arch: LINUX_GITHUB_PROXIES[0] + LINUX_GITHUB_DISTROS.arch,
+    core: LINUX_GITHUB_PROXIES[0] + LINUX_GITHUB_DISTROS.core,
     debian: LINUX_GITHUB_PROXIES[0] + LINUX_GITHUB_DISTROS.debian,
     "debian:docker":
       LINUX_GITHUB_PROXIES[0] + LINUX_GITHUB_DISTROS["debian:docker"],
@@ -81,6 +83,7 @@ export function setup() {
   let linuxActiveDiskVersion = "v1";
   let linuxUseWorker = false;
   let linuxDistro = "";
+  let linuxRunningDistroName = "";
   let linuxMemoryMiB = 512;
   let linuxConsoleCols = 80;
   let linuxConsoleRows = 24;
@@ -628,6 +631,67 @@ export function setup() {
     text = text.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+$/, "");
     if (!text || text === "." || text === "..") text = "main";
     return text.slice(0, 80);
+  };
+
+  const LINUX_WM_NET_WAIT =
+    "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do grep -q nameserver /etc/resolv.conf 2>/dev/null && break; sleep 1; done";
+  const linuxWmStartCommand = (install, wm) =>
+    `${LINUX_WM_NET_WAIT}; if command -v sudo >/dev/null 2>&1; then S=sudo; else S=; fi; ` +
+    `(command -v Xorg >/dev/null 2>&1 && command -v ${wm} >/dev/null 2>&1 || (${install})) && ` +
+    `($S Xorg :0 -ac -nolisten tcp >/tmp/kw-xorg.log 2>&1 &) && sleep 2 && ` +
+    `(DISPLAY=:0 ${wm} >/tmp/kw-wm.log 2>&1 &)`;
+  const LINUX_WM_START_COMMANDS = {
+    alpine: linuxWmStartCommand(
+      "$S /etc/kw-apk-enable && $S apk add --no-cache xorg-server xf86-video-fbdev xf86-input-evdev fluxbox",
+      "fluxbox",
+    ),
+    arch: linuxWmStartCommand(
+      "$S pacman -Sy --noconfirm --needed xorg-server xf86-video-fbdev xf86-input-evdev fluxbox",
+      "fluxbox",
+    ),
+    core: linuxWmStartCommand("tce-load -wi Xorg flwm", "flwm"),
+    debian: linuxWmStartCommand(
+      "$S apt-get update -qq && $S apt-get install -y -qq --no-install-recommends xserver-xorg-core xserver-xorg-input-evdev xserver-xorg-video-fbdev fluxbox",
+      "fluxbox",
+    ),
+    ubuntu: linuxWmStartCommand(
+      "$S apt-get update -qq && $S apt-get install -y -qq --no-install-recommends xserver-xorg-core xserver-xorg-input-evdev xserver-xorg-video-fbdev fluxbox",
+      "fluxbox",
+    ),
+  };
+  const linuxWmDistroKey = (name) => {
+    const text = String(name || "").trim().toLowerCase();
+    if (!text) return "";
+    if (text === "core" || text.includes("tinycore") || text.includes("picore")) {
+      return "core";
+    }
+    if (text.startsWith("debian")) return "debian";
+    if (text.startsWith("ubuntu")) return "ubuntu";
+    if (text.startsWith("alpine")) return "alpine";
+    if (text.startsWith("arch")) return "arch";
+    return "";
+  };
+  const getLinuxWmStartCommand = async () => {
+    const vm = ensureLinuxVm();
+    let name = linuxRunningDistroName;
+    if (!name) {
+      const res = await vm.exec("sh", [
+        "-c",
+        "cat /usr/lib/kw-distro 2>/dev/null || (sed -n 's/^ID=//p' /etc/os-release 2>/dev/null | tr -d '\"' | head -n 1)",
+      ]);
+      const stdout =
+        typeof res.stdout === "string" ? res.stdout : decodeTerminalBytes(res.stdout);
+      name = stdout.trim().toLowerCase();
+      if (name) linuxRunningDistroName = name;
+    }
+    const key = linuxWmDistroKey(name);
+    const command = key ? LINUX_WM_START_COMMANDS[key] : "";
+    if (!command) {
+      throw new Error(
+        `no window manager start command for linux distro "${name || "unknown"}"`,
+      );
+    }
+    return command;
   };
 
   const linuxDistroNames = () => Object.keys(linuxDistroUrls).sort();
@@ -1191,6 +1255,7 @@ export function setup() {
         linuxBooted = false;
         linuxShell = null;
         linuxShellRunning = false;
+        linuxRunningDistroName = "";
       }
     };
     vm.exited.then(clear).catch(clear);
@@ -1215,6 +1280,7 @@ export function setup() {
     const vm = linuxVm;
     linuxVm = null;
     linuxBooted = false;
+    linuxRunningDistroName = "";
     if (vm) {
       try {
         await vm.stop({ code: 0, reason: "stopped by AsmBlocks" });
@@ -1322,6 +1388,7 @@ export function setup() {
     linuxActiveDiskVersion = linuxDiskVersion || "v1";
     linuxUseWorker = useOpfs;
     linuxDistro = options.distro || "";
+    linuxRunningDistroName = "";
     linuxAttachedSound = Boolean(options.sound);
     linuxAttachedMic = Boolean(options.soundIn);
     linuxAttachedCamera = Boolean(options.camera);
@@ -1484,6 +1551,7 @@ export function setup() {
       options.worker = true;
     }
     linuxDistro = options.distro || "";
+    linuxRunningDistroName = "";
     linuxSoundEnabled = Boolean(meta.sound);
     linuxMicEnabled = Boolean(meta.soundIn);
     linuxCameraEnabled = Boolean(meta.camera);
