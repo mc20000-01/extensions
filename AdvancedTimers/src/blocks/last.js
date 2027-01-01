@@ -1,5 +1,5 @@
 export function last(args) {
-  const ms = lasts.get(String(args.NAME));
-  if (ms === undefined) return 0;
-  return conv(ms, String(args.UNIT));
+  const rec = timers.get(String(args.NAME));
+  if (!rec || !rec.hasLast) return 0;
+  return rec.last * factor(args.UNIT);
 }

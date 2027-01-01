@@ -32,8 +32,8 @@
         <div>
           <button id="run" disabled>Update and download</button>
         </div>
-        <p class="muted">Known exts.sdisk.us marketplace extensions are remapped to their latest blob URL. Marketplace version download URLs are resolved to blob URLs. Supports <code>project.json</code> and Fractch/MWP files (<code>mwp.json</code>, <code>*.fractch</code>).</p>
-        <p class="muted" id="build">build: 2026-12-31-blob-urls-1</p>
+        <p class="muted">Known exts.sdisk.us marketplace extensions are remapped to their latest blob URL. Marketplace version download URLs are resolved to blob URLs. Old AsmBlocks Linux blocks and calls are migrated to Unkernel Linux, and old AsmBlocks versions are updated. Supports <code>project.json</code> and Fractch/MWP files (<code>mwp.json</code>, <code>*.fractch</code>).</p>
+        <p class="muted" id="build">build: 2026-12-31-split-migration-2</p>
       </div>
 
       <div class="panel">
@@ -44,9 +44,15 @@
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script>
-      const KNOWN = [{"id": "advancedtimers", "name": "Advanced Timers"}, {"id": "asmblocks", "name": "AsmBlocks"}, {"id": "assets", "name": "Assets"}, {"id": "browserdata", "name": "browser data"}, {"id": "commentblocks", "name": "Comment Blocks"}, {"id": "drivevfs", "name": "Drive VFS"}, {"id": "fetch", "name": "Fetch"}, {"id": "moremaths", "name": "More Maths"}, {"id": "optomisedblocks", "name": "Optimised Blocks"}, {"id": "pentablet", "name": "Pens and Tablets"}, {"id": "sandui", "name": "SandUI"}, {"id": "sensecolor", "name": "Sense Color"}, {"id": "terminalbridge", "name": "Terminal Bridge"}, {"id": "vmtools", "name": "VM Tools"}];
+      const KNOWN = [{"id": "advancedtimers", "name": "Advanced Timers"}, {"id": "asmblocks", "name": "AsmBlocks"}, {"id": "assets", "name": "Assets"}, {"id": "browserdata", "name": "browser data"}, {"id": "commentblocks", "name": "Comment Blocks"}, {"id": "drivevfs", "name": "Drive VFS"}, {"id": "fetch", "name": "Fetch"}, {"id": "indexeddb", "name": "IndexedDB"}, {"id": "moremaths", "name": "More Maths"}, {"id": "optomisedblocks", "name": "Optimised Blocks"}, {"id": "pentablet", "name": "Pens and Tablets"}, {"id": "sandui", "name": "SandUI"}, {"id": "sensecolor", "name": "Sense Color"}, {"id": "terminalbridge", "name": "Terminal Bridge"}, {"id": "unkernellinux", "name": "Unkernel Linux"}, {"id": "vmtools", "name": "VM Tools"}];
       const byId = new Map(KNOWN.map(e => [String(e.id).toLowerCase(), e]));
       const latestUrl = (id) => `https://marketplace.sdisk.us/api/v1/@sandisk/${String(id).toLowerCase()}/versions/latest/download`;
+      const ASM_ID = "asmblocks";
+      const UNKERNEL_ID = "unkernellinux";
+      const LINUX_OPCODES = new Set(["setLinuxUrl", "linuxAllDistros", "setLinuxDistroUrlBlock", "linuxDistroUrl", "linuxWmStartCommand", "bootLinux", "bootLinuxWithDisk", "stopLinux", "linuxRunning", "linuxLastErrorBlock", "startLinuxShell", "linuxShellRunning", "linuxExec", "linuxExecJson", "linuxLastStderrBlock", "linuxLastExitCodeBlock", "linuxSendTerminal", "linuxRunLine", "linuxConsoleInput", "linuxTerminalOutput", "clearLinuxTerminal", "linuxResize", "linuxMouse", "linuxKey", "linuxDeviceOpen", "linuxPointerXBlock", "linuxPointerYBlock", "releaseLinuxInput", "linuxSound", "linuxSoundStateBlock", "linuxSoundResume", "linuxMic", "linuxMicStateBlock", "linuxMicRetry", "linuxCamera", "linuxCameraStateBlock", "linuxCameraRetry", "linuxMediaStatus", "linuxImage", "linuxPixel", "linuxFrameWidth", "linuxFrameHeight", "linuxFrameInfo", "setLinuxDisk", "linuxDisk", "linuxOpfsDisks", "linuxOpfsDiskInfo", "deleteLinuxOpfsDiskBlock", "linuxOpfsAvailable", "linuxOpfsStatus", "shutdownLinuxToSnapshot", "resumeLinuxFromSnapshot", "linuxSnapshotExists", "listLinuxSnapshotsBlock", "linuxSnapshotInfo", "deleteLinuxSnapshotBlock"]);
+      const LINUX_CALL_RE = new RegExp("\\basmblocks\\.(" + Array.from(LINUX_OPCODES).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\b", "g");
+      const latestBlobUrl = async (id) => (await resolveMarketplaceBlobUrl(latestUrl(id))) || latestUrl(id);
+      const isUrlLike = (value) => typeof value === "string" && (/^https?:\/\//i.test(value.trim()) || /^\/\//.test(value.trim()) || /\.js(?:[?#]|$)/i.test(value));
       const changedIds = new Set();
       const blobCache = new Map();
       const MARKETPLACE_DOWNLOAD_RE = /^(https?:\/\/marketplace\.sdisk\.us)\/api\/v1\/@([^/?#]+)\/([^/?#]+)\/versions\/([^/?#]+)\/download(?:\?[^#]*)?(?:#.*)?$/i;
@@ -124,8 +130,22 @@
         return null;
       }
 
-      async function normalizeExtensionUrl(value, keyHint) {
+      async function normalizeExtensionUrl(value, keyHint, forceUrl = false) {
         if (typeof value === 'string') {
+          const valueId = detectKnownId(value);
+          const keyIdHint = detectKnownId(keyHint);
+          const isAsmBlocks = (valueId && valueId.toLowerCase() === ASM_ID) ||
+            (keyIdHint && keyIdHint.toLowerCase() === ASM_ID) ||
+            String(keyHint).toLowerCase() === ASM_ID;
+          if (isAsmBlocks) {
+            const m = value.trim().match(MARKETPLACE_DOWNLOAD_RE);
+            if (m && m[3].toLowerCase() === ASM_ID) {
+              const next = await latestBlobUrl(ASM_ID);
+              if (value === next) return { changed: false, value, id: ASM_ID };
+              changedIds.add(ASM_ID);
+              return { changed: true, value: next, id: ASM_ID, old: value };
+            }
+          }
           const resolved = await resolveMarketplaceBlobUrl(value);
           if (resolved) {
             const blobId = detectKnownId(value) || detectKnownId(keyHint);
@@ -136,6 +156,8 @@
         }
         const keyId = detectKnownId(keyHint);
         const valId = detectKnownId(value);
+        // Never replace bare extension ids such as "asmblocks" in an extensions array.
+        if (!forceUrl && !isUrlLike(value)) return { changed: false, value, id: keyId };
         const id = valId || keyId;
         if (!id) return { changed: false, value, id: null };
         const latest = latestUrl(id);
@@ -175,7 +197,7 @@
               const map = {};
               for (const [ek, ev] of Object.entries(v)) {
                 if (typeof ev === 'string') {
-                  const r = await normalizeExtensionUrl(ev, ek);
+                  const r = await normalizeExtensionUrl(ev, ek, true);
                   if (r.changed) {
                     map[ek] = r.value;
                     changes++;
@@ -227,6 +249,83 @@
         return { node, changes: 0 };
       }
 
+      async function migrateProjectJson(root) {
+        let changes = 0;
+        let hasUnkernel = false;
+        let hasAsm = false;
+        const walk = (node) => {
+          if (!node || typeof node !== 'object') return;
+          if (Array.isArray(node)) {
+            for (const value of node) walk(value);
+            return;
+          }
+          for (const [key, value] of Object.entries(node)) {
+            if (key === 'opcode' && typeof value === 'string') {
+              const cut = value.indexOf('_');
+              if (cut > 0) {
+                const ext = value.slice(0, cut).toLowerCase();
+                const op = value.slice(cut + 1);
+                if (ext === ASM_ID && LINUX_OPCODES.has(op)) {
+                  node[key] = `${UNKERNEL_ID}_${op}`;
+                  changes++;
+                  hasUnkernel = true;
+                  log(`migrated Linux opcode: ${value} -> ${node[key]}`);
+                } else if (ext === UNKERNEL_ID && LINUX_OPCODES.has(op)) {
+                  hasUnkernel = true;
+                } else if (ext === ASM_ID) {
+                  hasAsm = true;
+                }
+              }
+            } else {
+              walk(value);
+            }
+          }
+        };
+        walk(root);
+        if (!hasUnkernel || !root || typeof root !== 'object' || Array.isArray(root)) {
+          return { changes, hasUnkernel, hasAsm };
+        }
+
+        if (!Array.isArray(root.extensions)) root.extensions = [];
+        const hasId = (id) => root.extensions.some(x => typeof x === 'string' && x.toLowerCase() === id);
+        if (!hasId(UNKERNEL_ID)) {
+          root.extensions.push(UNKERNEL_ID);
+          changes++;
+          log(`added extension id ${UNKERNEL_ID}`);
+        }
+
+        if (!root.extensionURLs || typeof root.extensionURLs !== 'object' || Array.isArray(root.extensionURLs)) {
+          root.extensionURLs = {};
+        }
+        if (typeof root.extensionURLs[UNKERNEL_ID] !== 'string' || !root.extensionURLs[UNKERNEL_ID]) {
+          root.extensionURLs[UNKERNEL_ID] = await latestBlobUrl(UNKERNEL_ID);
+          changedIds.add(UNKERNEL_ID);
+          changes++;
+          log(`added extensionURLs.${UNKERNEL_ID}: ${root.extensionURLs[UNKERNEL_ID]}`);
+        }
+
+        if (!hasAsm) {
+          const before = root.extensions.length;
+          root.extensions = root.extensions.filter(x => !(typeof x === 'string' && x.toLowerCase() === ASM_ID));
+          if (root.extensions.length !== before) {
+            changes++;
+            log('removed unused asmblocks extension id (Linux moved to unkernellinux)');
+          }
+          if (Object.prototype.hasOwnProperty.call(root.extensionURLs, ASM_ID)) {
+            delete root.extensionURLs[ASM_ID];
+            changes++;
+            log('removed unused asmblocks extension URL (Linux moved to unkernellinux)');
+          }
+          changedIds.delete(ASM_ID);
+        } else if (typeof root.extensionURLs[ASM_ID] !== 'string' || !root.extensionURLs[ASM_ID]) {
+          root.extensionURLs[ASM_ID] = await latestBlobUrl(ASM_ID);
+          changedIds.add(ASM_ID);
+          changes++;
+          log(`added extensionURLs.${ASM_ID}: ${root.extensionURLs[ASM_ID]}`);
+        }
+        return { changes, hasUnkernel, hasAsm };
+      }
+
       async function replaceKnownUrlsInText(text, filename) {
         const source = String(text);
         const re = /(["'`])(https?:\/\/[^"'`\s]+)(["'`])/g;
@@ -250,6 +349,58 @@
         }
         out += source.slice(last);
         return { text: out, changes };
+      }
+
+      // Fractch use lines name the extension, so old blob URLs can be mapped by
+      // name even though the URL itself does not contain the extension id.
+      async function updateFractchUseLines(text, filename, unkernelUrl, migrateAsm) {
+        const re = /^([ \t]*)use\s+(["'])([^"']+)\2\s+from\s+(["'])([^"']*)\4([^\r\n]*(?:\r?\n|$))/gm;
+        const existingUnkernelUse = /^[ \t]*use\s+["']unkernellinux["']\s+from\s+/mi.test(text);
+        let out = '';
+        let last = 0;
+        let changes = 0;
+        const changed = new Set();
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          out += text.slice(last, m.index);
+          last = re.lastIndex;
+          const name = m[3];
+          const id = detectKnownId(name);
+          if (!id) {
+            out += m[0];
+            continue;
+          }
+          const lower = id.toLowerCase();
+          if (migrateAsm && lower === ASM_ID) {
+            if (existingUnkernelUse) {
+              changes++;
+              changed.add(UNKERNEL_ID);
+              log(`removed unused AsmBlocks extension use from ${filename} (Unkernel Linux already used)`);
+              continue;
+            }
+            const next = `${m[1]}use ${m[2]}${UNKERNEL_ID}${m[2]} from ${m[4]}${unkernelUrl}${m[4]}${m[6]}`;
+            changes++;
+            changed.add(UNKERNEL_ID);
+            log(`migrated AsmBlocks extension use to Unkernel Linux in ${filename}`);
+            log(`  old: ${m[5]}`);
+            log(`  new: ${unkernelUrl}`);
+            out += next;
+            continue;
+          }
+          const r = await normalizeExtensionUrl(m[5], id, true);
+          if (!r.changed) {
+            out += m[0];
+            continue;
+          }
+          changes++;
+          changed.add(lower);
+          log(`updated use line for ${id} in ${filename}`);
+          log(`  old: ${r.old}`);
+          log(`  new: ${r.value}`);
+          out += `${m[1]}use ${m[2]}${name}${m[2]} from ${m[4]}${r.value}${m[4]}${m[6]}`;
+        }
+        out += text.slice(last);
+        return { text: out, changes, changed };
       }
 
       function isJsonName(name) { return /\.json$/i.test(name); }
@@ -349,6 +500,7 @@
           const prefix = indexName.slice(0, -('.git/index'.length));
           let patched = 0;
           let objectsAdded = 0;
+          let indexChanged = false;
 
           for (let n = 0; n < entryCount; n++) {
             const entryStart = off;
@@ -370,10 +522,16 @@
             const blob = await makeGitBlobObject(content);
             const objPath = gitObjectPath(prefix, blob.sha);
             const oldSha = Array.from(out.slice(entryStart + 40, entryStart + 60)).map(b => b.toString(16).padStart(2, '0')).join('');
+            const newSize = content.length >>> 0;
+            if (readU32BE(out, entryStart + 36) !== newSize) {
+              writeU32BE(out, entryStart + 36, newSize);
+              indexChanged = true;
+            }
 
             if (oldSha !== blob.sha) {
               out.set(hexToBytes(blob.sha), entryStart + 40);
               patched++;
+              indexChanged = true;
               log(`updated git index hash for ${path}`);
             }
 
@@ -395,7 +553,7 @@
             }
           }
 
-          if (patched > 0 || objectsAdded > 0) {
+          if (indexChanged || objectsAdded > 0) {
             const checksum = await sha1Bytes(out);
             zip.file(indexName, concatBytes([out, checksum]));
             totalPatched += patched;
@@ -432,10 +590,32 @@
           const touchedFiles = [];
           const originalTexts = new Map();
 
+          // Pre-read Fractch text so we know whether the archive uses old AsmBlocks Linux calls.
+          const fractchRaw = new Map();
+          let archiveHasLinuxCalls = false;
+          let archiveHasOtherAsmCalls = false;
+          let fractchFallbackHost = null;
+          for (const target of targets) {
+            if (target.kind !== 'fractch') continue;
+            const raw = await zip.files[target.name].async('string');
+            fractchRaw.set(target.name, raw);
+            LINUX_CALL_RE.lastIndex = 0;
+            if (LINUX_CALL_RE.test(raw)) archiveHasLinuxCalls = true;
+            LINUX_CALL_RE.lastIndex = 0;
+            if (/\basmblocks\./i.test(raw.replace(LINUX_CALL_RE, ''))) archiveHasOtherAsmCalls = true;
+            LINUX_CALL_RE.lastIndex = 0;
+          }
+          if (archiveHasLinuxCalls) {
+            fractchFallbackHost = fractchNames.includes('Stage/main.fractch')
+              ? 'Stage/main.fractch'
+              : (fractchNames.find(n => /(^|\/)Stage\/main\.fractch$/i.test(n)) || fractchNames[0]);
+          }
+          const unkernelUrl = archiveHasLinuxCalls ? await latestBlobUrl(UNKERNEL_ID) : null;
+
           for (const target of targets) {
             const entry = zip.files[target.name];
             if (!entry) continue;
-            const raw = await entry.async('string');
+            const raw = target.kind === 'fractch' ? fractchRaw.get(target.name) : await entry.async('string');
 
             if (target.kind === 'project-json' || target.kind === 'json') {
               let parsed;
@@ -445,7 +625,9 @@
                 continue;
               }
               const r = await updateJsonNode(parsed, target.name.endsWith('project.json') ? 'project' : target.name);
-              if (r.changes > 0) {
+              const mig = await migrateProjectJson(r.node);
+              const changes = r.changes + mig.changes;
+              if (changes > 0) {
                 const oldStr = raw;
                 const newStr = JSON.stringify(r.node);
                 for (const ext of KNOWN) {
@@ -454,24 +636,62 @@
                 }
                 zip.file(target.name, newStr);
                 originalTexts.set(target.name, oldStr);
-                totalChanges += r.changes;
+                totalChanges += changes;
                 touchedFiles.push(target.name);
-                log(`wrote ${target.name} (${r.changes} change${r.changes === 1 ? '' : 's'})`);
+                log(`wrote ${target.name} (${changes} change${changes === 1 ? '' : 's'})`);
               } else {
                 log(`no changes in ${target.name}`);
               }
             } else {
-              const r = await replaceKnownUrlsInText(raw, target.name);
-              if (r.changes > 0) {
+              let r = await replaceKnownUrlsInText(raw, target.name);
+              let text = r.text;
+              let changes = r.changes;
+              let migratedCalls = 0;
+              LINUX_CALL_RE.lastIndex = 0;
+              text = text.replace(LINUX_CALL_RE, (match, op) => {
+                migratedCalls++;
+                return `${UNKERNEL_ID}.${op}`;
+              });
+              if (migratedCalls > 0) {
+                changes += migratedCalls;
+                changedIds.add(UNKERNEL_ID);
+                log(`migrated ${migratedCalls} AsmBlocks Linux call(s) in ${target.name}`);
+              }
+              const migrateAsmUse = archiveHasLinuxCalls && !archiveHasOtherAsmCalls;
+              const useRes = await updateFractchUseLines(text, target.name, unkernelUrl, migrateAsmUse);
+              if (useRes.changes) {
+                text = useRes.text;
+                changes += useRes.changes;
+                for (const id of useRes.changed) changedIds.add(String(id).toLowerCase());
+              }
+              const hasUseLine = /^[ \t]*use\s+["']asmblocks["']\s+from\s+["'][^"']*["']\s*;/mi.test(text);
+              const hasUnkernelUse = /^[ \t]*use\s+["']unkernellinux["']\s+from\s+/mi.test(text);
+              if (archiveHasLinuxCalls && !hasUnkernelUse && (hasUseLine || target.name === fractchFallbackHost)) {
+                const useRe = /^([ \t]*)use\s+["']asmblocks["']\s+from\s+["'][^"']*["']\s*;.*(?:\r?\n|$)/mi;
+                const platformRe = /^([ \t]*)platform\s+.*;.*(?:\r?\n|$)/mi;
+                const m = text.match(useRe) || (hasUseLine ? null : text.match(platformRe));
+                if (m) {
+                  const nl = m[0].endsWith('\r\n') ? '\r\n' : '\n';
+                  const insertAt = m.index + m[0].length;
+                  const addLine = `${m[1]}use "unkernellinux" from "${unkernelUrl}";${nl}`;
+                  text = text.slice(0, insertAt) + addLine + text.slice(insertAt);
+                } else {
+                  text = `use "unkernellinux" from "${unkernelUrl}";\n` + text;
+                }
+                changes++;
+                changedIds.add(UNKERNEL_ID);
+                log(`added Unkernel Linux extension use to ${target.name}`);
+              }
+              if (changes > 0) {
                 for (const ext of KNOWN) {
                   const u = latestUrl(ext.id);
-                  if (r.text.includes(u) && !raw.includes(u)) changedIds.add(String(ext.id).toLowerCase());
+                  if (text.includes(u) && !raw.includes(u)) changedIds.add(String(ext.id).toLowerCase());
                 }
-                zip.file(target.name, r.text);
+                zip.file(target.name, text);
                 originalTexts.set(target.name, raw);
-                totalChanges += r.changes;
+                totalChanges += changes;
                 touchedFiles.push(target.name);
-                log(`wrote ${target.name} (${r.changes} change${r.changes === 1 ? '' : 's'})`);
+                log(`wrote ${target.name} (${changes} change${changes === 1 ? '' : 's'})`);
               } else {
                 log(`no changes in ${target.name}`);
               }
@@ -481,9 +701,9 @@
           await repairGitIndexes(zip, originalTexts);
 
           if (totalChanges === 0) {
-            log('\nNo known extension URLs needed updating (git metadata was still checked/repaired).');
+            log('\nNo known extension URLs or old AsmBlocks references needed updating (git metadata was still checked/repaired).');
           } else {
-            log(`\nUpdated ${totalChanges} URL(s) in ${touchedFiles.length} file(s).`);
+            log(`\nUpdated ${totalChanges} item(s) in ${touchedFiles.length} file(s).`);
             if (changedIds.size) log(`Extensions: ${[...changedIds].join(', ')}`);
           }
 
@@ -491,7 +711,7 @@
             type: 'blob',
             compression: 'DEFLATE',
             compressionOptions: { level: 6 },
-            mimeType: file.name.endsWith('.sb3') ? 'application/x.scratch.sb3' : 'application/zip'
+            mimeType: file.name.endsWith('.sb3') ? 'application/x-scratch.sb3' : 'application/zip'
           });
           const m = file.name.match(/^(.*?)(\.(sb3|zip|mwp))?$/i);
           const base = (m && m[1]) || file.name || 'project';

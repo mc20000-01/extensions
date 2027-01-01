@@ -4,7 +4,7 @@ export function names() {
 }
 
 export function runModes() {
-  return ["now", "eof"];
+  return ["now", "eof", "warp"];
 }
 
 // palette button

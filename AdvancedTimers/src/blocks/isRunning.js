@@ -1,3 +1,4 @@
 export function isRunning(args) {
-  return starts.has(String(args.NAME));
+  const rec = timers.get(String(args.NAME));
+  return Boolean(rec && rec.running);
 }

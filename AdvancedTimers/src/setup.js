@@ -1,7 +1,7 @@
 export function setup() {
-  const starts = new Map(); // name -> performance.now() at start
-  const lasts = new Map(); // name -> ms of the last "time this" run
-  const now = () => performance.now();
+  // one record per timer so start/elapsed/pause/resume reuse the same object
+  const timers = new Map(); // name -> { t0, acc, running, last, hasLast }
+  const nowMs = performance.now.bind(performance);
 
   // factors from milliseconds. Accept symbols, abbreviations and full names.
   const PER_MS = {
@@ -28,8 +28,58 @@ export function setup() {
     nanosecond: 1e6,
     nanoseconds: 1e6,
   };
-  const conv = (ms, unit) => {
-    const key = String(unit ?? "").trim().toLowerCase();
-    return ms * (PER_MS[key] ?? 1);
+  // cache resolved factors so hot timer loops only do one Map lookup
+  const factorCache = new Map(Object.entries(PER_MS));
+  const factor = (unit) => {
+    if (unit === undefined || unit === null) return 1;
+    if (typeof unit === "string") {
+      const hit = factorCache.get(unit);
+      if (hit !== undefined) return hit;
+      const key = unit.trim().toLowerCase();
+      const f = PER_MS[key] ?? 1;
+      factorCache.set(unit, f);
+      if (key) factorCache.set(key, f);
+      return f;
+    }
+    const key = String(unit).trim().toLowerCase();
+    return PER_MS[key] ?? 1;
+  };
+
+  const recOf = (name) => {
+    let rec = timers.get(name);
+    if (!rec) {
+      rec = { t0: 0, acc: 0, running: false, last: 0, hasLast: false };
+      timers.set(name, rec);
+    }
+    return rec;
+  };
+  const elapsedMs = (rec) => {
+    if (rec.running) {
+      const ms = rec.acc + (nowMs() - rec.t0);
+      return ms < 0 ? 0 : ms;
+    }
+    return rec.acc;
+  };
+  // auto-pick a readable unit and keep three decimals
+  const formatMs = (ms) => {
+    if (!Number.isFinite(ms)) return String(ms);
+    const a = Math.abs(ms);
+    if (a === 0) return "0 ns";
+    let value;
+    let unit;
+    if (a < 1e-3) {
+      value = ms * 1e6;
+      unit = "ns";
+    } else if (a < 1) {
+      value = ms * 1e3;
+      unit = "µs";
+    } else if (a < 1000) {
+      value = ms;
+      unit = "ms";
+    } else {
+      value = ms / 1e3;
+      unit = "s";
+    }
+    return value.toFixed(3) + " " + unit;
   };
 }

@@ -1,5 +1,5 @@
 export function elapsed(args) {
-  const t = starts.get(String(args.NAME));
-  if (t === undefined) return 0;
-  return conv(now() - t, String(args.UNIT));
+  const rec = timers.get(String(args.NAME));
+  if (!rec) return 0;
+  return elapsedMs(rec) * factor(args.UNIT);
 }

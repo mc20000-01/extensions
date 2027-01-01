@@ -1,6 +1,6 @@
 name: "Advanced Timers"
-version: "0.1.7"
-description: "Higher resolution timers"
+version: "0.2.0"
+description: "Fast high-resolution timers with pause, averaging and readable formatting"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
 
@@ -27,6 +27,8 @@ extension:
   menuIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+CiAgPGRlZnM+PGNsaXBQYXRoIGlkPSJyIj48cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcng9IjI4Ii8+PC9jbGlwUGF0aD48L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI3IpIj4KICAgIDxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiBmaWxsPSIjM0I4MkY2Ii8+CiAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyOCwyOCkgc2NhbGUoMykiIHN0cm9rZT0iIzExMTExMSIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGxpbmUgeDE9IjEwIiB4Mj0iMTQiIHkxPSIyIiB5Mj0iMiIgLz4KICA8bGluZSB4MT0iMTIiIHgyPSIxNSIgeTE9IjE0IiB5Mj0iMTEiIC8+CiAgPGNpcmNsZSBjeD0iMTIiIGN5PSIxNCIgcj0iOCIgLz48L2c+PHJlY3QgeD0iODIiIHk9IjgyIiB3aWR0aD0iNDIiIGhlaWdodD0iNDIiIHJ4PSIxMCIgZmlsbD0iIzNCODJGNiIgLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSg4Niw4Nikgc2NhbGUoMS40MTY2NjY2NjY2NjY2NjY3KSIgc3Ryb2tlPSIjMTExMTExIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0ibTEyIDE0IDQtNCIgLz4KICA8cGF0aCBkPSJNMy4zNCAxOWExMCAxMCAwIDEgMSAxNy4zMiAwIiAvPjwvZz4KICA8L2c+Cjwvc3ZnPg=="
 
 blocks:
+  - blockType: label
+    text: "Timers"
   - opcode: start
     blockType: command
     text: "start timer [NAME]"
@@ -45,7 +47,37 @@ blocks:
         type: string
         menu: units
         defaultValue: "µs"
+  - opcode: pauseTimer
+    blockType: command
+    text: "pause timer [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "a"
+  - opcode: resumeTimer
+    blockType: command
+    text: "resume timer [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "a"
+  - opcode: isRunning
+    blockType: boolean
+    text: "timer [NAME] running?"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "a"
+  - opcode: deleteTimer
+    blockType: command
+    text: "delete timer [NAME]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "a"
   - "---"
+  - blockType: label
+    text: "Measure"
   - opcode: timeThis
     blockType: cblock
     branchCount: 1
@@ -54,6 +86,17 @@ blocks:
       NAME:
         type: string
         defaultValue: "a"
+  - opcode: timeThisAvg
+    blockType: cblock
+    branchCount: 1
+    text: "time this as [NAME] averaged over [N] runs"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "a"
+      N:
+        type: number
+        defaultValue: 100
   - opcode: last
     blockType: reporter
     text: "last time of [NAME] in [UNIT]"
@@ -66,17 +109,38 @@ blocks:
         menu: units
         defaultValue: "µs"
   - "---"
-  - opcode: isRunning
-    blockType: boolean
-    text: "timer [NAME] started?"
+  - blockType: label
+    text: "Clock and Format"
+  - opcode: nowIn
+    blockType: reporter
+    text: "high-res now in [UNIT]"
+    arguments:
+      UNIT:
+        type: string
+        menu: units
+        defaultValue: "ms"
+  - opcode: timerText
+    blockType: reporter
+    text: "timer [NAME] as text"
     arguments:
       NAME:
         type: string
         defaultValue: "a"
-  - opcode: deleteTimer
-    blockType: command
-    text: "delete timer [NAME]"
+  - opcode: lastText
+    blockType: reporter
+    text: "last time of [NAME] as text"
     arguments:
       NAME:
         type: string
         defaultValue: "a"
+  - opcode: formatTime
+    blockType: reporter
+    text: "format time [VALUE] in [UNIT] as text"
+    arguments:
+      VALUE:
+        type: number
+        defaultValue: 1
+      UNIT:
+        type: string
+        menu: units
+        defaultValue: "ms"

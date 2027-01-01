@@ -3,19 +3,8 @@ export function run(args, util) {
   const [fn] = get(args.FUNC_NAME);
   const mode = args.RUN_MODE || fn.defaultRunMode || "now";
   if (mode === "eof") {
-    queue.push({ fn, target: util.target });
+    queue.push({ fn, target: util.target, count: 1 });
     return;
   }
-  const t = execNow(fn, util.target);
-  if (!t) return;
-  rt.threads.push(t);
-  return new Promise((res) => {
-    const chk = () => {
-      if (t.status === 4 || !rt.threads.includes(t)) {
-        rt.off("AFTER_EXECUTE", chk);
-        res();
-      }
-    };
-    rt.on("AFTER_EXECUTE", chk);
-  });
+  return runRepeats(fn, util.target, 1, mode === "warp", util.thread);
 }
