@@ -51,7 +51,17 @@ export function setup() {
   const currentMod = detectMod();
 
   const stageRect = () => {
-    const source = vm.renderer?.canvas || Array.from(doc.querySelectorAll("canvas")).find((c) => !overlay.contains(c));
+    let source = vm.renderer?.canvas || null;
+    if (!source) {
+      const canvases = doc.querySelectorAll("canvas");
+      for (let i = 0; i < canvases.length; i++) {
+        const candidate = canvases[i];
+        if (!overlay.contains(candidate)) {
+          source = candidate;
+          break;
+        }
+      }
+    }
     if (source && source.getBoundingClientRect) {
       const r = source.getBoundingClientRect();
       return {
@@ -82,7 +92,13 @@ export function setup() {
     canvas.style.top = "0px";
   };
 
-  let lastStageKey = "";
+  let lastHostedScale = false;
+  let lastStageLeft = NaN;
+  let lastStageTop = NaN;
+  let lastStageWidth = NaN;
+  let lastStageHeight = NaN;
+  let lastStageW = NaN;
+  let lastStageH = NaN;
   let overlayHosted = false;
   let hostedRenderer = null;
 
@@ -133,16 +149,35 @@ export function setup() {
     const sw = Math.max(1, Number(rt.stageWidth) || 480);
     const sh = Math.max(1, Number(rt.stageHeight) || 360);
     if (hostOverlay()) {
-      const key = `hosted|${sw}|${sh}`;
-      if (!force && key === lastStageKey) return false;
-      lastStageKey = key;
+      if (!force && lastHostedScale && lastStageW === sw && lastStageH === sh) {
+        return false;
+      }
+      lastHostedScale = true;
+      lastStageW = sw;
+      lastStageH = sh;
       ensureCanvas(sw, sh);
       return true;
     }
     const r = stageRect();
-    const key = `${r.left}|${r.top}|${r.width}|${r.height}|${sw}|${sh}`;
-    if (!force && key === lastStageKey) return false;
-    lastStageKey = key;
+    if (
+      !force &&
+      !lastHostedScale &&
+      lastStageLeft === r.left &&
+      lastStageTop === r.top &&
+      lastStageWidth === r.width &&
+      lastStageHeight === r.height &&
+      lastStageW === sw &&
+      lastStageH === sh
+    ) {
+      return false;
+    }
+    lastHostedScale = false;
+    lastStageLeft = r.left;
+    lastStageTop = r.top;
+    lastStageWidth = r.width;
+    lastStageHeight = r.height;
+    lastStageW = sw;
+    lastStageH = sh;
     overlay.style.left = `${r.left}px`;
     overlay.style.top = `${r.top}px`;
     overlay.style.width = `${sw}px`;
@@ -279,17 +314,38 @@ export function setup() {
 
   window.addEventListener("resize", () => syncStage());
   syncStage(true);
+
+  let followActive = false;
+  let hasVisual = false;
+  let canvasDrawn = false;
   const followStage = () => {
+    followActive = false;
+    if (!hasVisual) return;
     try {
       syncStage();
     } catch {
       // Ignore layout read errors while the editor is rebuilding the stage.
     }
-    requestAnimationFrame(followStage);
+    if (hasVisual && typeof requestAnimationFrame === "function") {
+      followActive = true;
+      requestAnimationFrame(followStage);
+    }
   };
-  if (typeof requestAnimationFrame === "function") {
-    requestAnimationFrame(followStage);
-  }
+  const updateFollow = () => {
+    hasVisual = elements.size > 0 || canvasDrawn;
+    if (
+      hasVisual &&
+      !followActive &&
+      typeof requestAnimationFrame === "function"
+    ) {
+      followActive = true;
+      requestAnimationFrame(followStage);
+    }
+  };
+  const markCanvasCleared = () => {
+    canvasDrawn = false;
+    updateFollow();
+  };
 
   const makeElement = (type, id, x, y, width, height, text, color) => {
     syncStage();
@@ -657,6 +713,7 @@ export function setup() {
     elements.set(key, item);
     place(el, item.x, item.y, w, h);
     overlay.appendChild(el);
+    updateFollow();
     if (t === "progress") applyValue(item, values.get(key) ?? 0);
     if (
       t === "dropdown" ||
@@ -694,6 +751,7 @@ export function setup() {
     values.delete(key);
     events.delete(key);
     clicked.delete(key);
+    updateFollow();
   };
 
   const clearElements = () => {
@@ -702,6 +760,7 @@ export function setup() {
     values.clear();
     events.clear();
     clicked.clear();
+    updateFollow();
   };
 
   const selectChoice = (item, value) => {
@@ -915,6 +974,28 @@ export function setup() {
     106: "#39c5cf",
     107: "#ffffff",
   };
+  const ANSI_SEQUENCE_RE = /(?:\x1b|\\x1b|\\e|\\033|\^\[)\[([0-9;?]*)([@-~])/g;
+  const COLOR_MARKUP_RE = /\[(\/)?([a-zA-Z]+|#[0-9a-fA-F]{3,8})\]/g;
+  const ALLOWED_HTML_TAGS = new Set([
+    "SPAN",
+    "B",
+    "STRONG",
+    "I",
+    "EM",
+    "U",
+    "S",
+    "BR",
+    "DIV",
+    "P",
+  ]);
+  const ALLOWED_HTML_STYLES = new Set([
+    "color",
+    "background-color",
+    "font-weight",
+    "font-style",
+    "text-decoration",
+  ]);
+  const UNSAFE_HTML_STYLE_RE = /url\(|expression\(|javascript:/i;
 
   const terminalModeOf = (item) => {
     const mode = String(values.get(`${item.id}.__mode`) || "plain").toLowerCase();
@@ -934,7 +1015,8 @@ export function setup() {
   const appendAnsi = (target, text) => {
     const input = String(text ?? "");
     // Supports real ESC CSI (\x1b[...m), caret notation (^[[...m), and common literal forms (\e[...m, \033[...m).
-    const re = /(?:\x1b|\\x1b|\\e|\\033|\^\[)\[([0-9;?]*)([@-~])/g;
+    const re = ANSI_SEQUENCE_RE;
+    re.lastIndex = 0;
     let last = 0;
     let match;
     let fg = null;
@@ -1027,7 +1109,8 @@ export function setup() {
 
   const appendColorMarkup = (target, text) => {
     const input = String(text ?? "");
-    const re = /\[(\/)?([a-zA-Z]+|#[0-9a-fA-F]{3,8})\]/g;
+    const re = COLOR_MARKUP_RE;
+    re.lastIndex = 0;
     const stack = [];
     let last = 0;
     let match;
@@ -1060,8 +1143,6 @@ export function setup() {
   const appendHtml = (target, text) => {
     const tpl = doc.createElement("template");
     tpl.innerHTML = String(text ?? "");
-    const allowedTags = new Set(["SPAN", "B", "STRONG", "I", "EM", "U", "S", "BR", "DIV", "P"]);
-    const allowedStyles = new Set(["color", "background-color", "font-weight", "font-style", "text-decoration"]);
 
     const sanitizeStyle = (styleValue) => {
       const out = [];
@@ -1070,8 +1151,8 @@ export function setup() {
         if (!rawProp || !rest.length) continue;
         const prop = rawProp.trim().toLowerCase();
         const value = rest.join(":").trim();
-        if (!allowedStyles.has(prop) || !value) continue;
-        if (/url\(|expression\(|javascript:/i.test(value)) continue;
+        if (!ALLOWED_HTML_STYLES.has(prop) || !value) continue;
+        if (UNSAFE_HTML_STYLE_RE.test(value)) continue;
         out.push(`${prop}: ${value}`);
       }
       return out.join("; ");
@@ -1082,7 +1163,7 @@ export function setup() {
       if (node.nodeType !== 1) return doc.createDocumentFragment();
       const tag = node.tagName.toUpperCase();
       if (tag === "BR") return doc.createElement("br");
-      if (!allowedTags.has(tag)) {
+      if (!ALLOWED_HTML_TAGS.has(tag)) {
         const frag = doc.createDocumentFragment();
         for (const child of Array.from(node.childNodes)) frag.appendChild(cloneNode(child));
         return frag;
@@ -1382,6 +1463,8 @@ export function setup() {
   const renderShape = (shape, x, y, w, h, color, text) => {
     syncStage();
     if (!ctx) return;
+    canvasDrawn = true;
+    updateFollow();
     const px = Number(x) || 0;
     const py = Number(y) || 0;
     const pw = Math.max(1, Number(w) || 40);

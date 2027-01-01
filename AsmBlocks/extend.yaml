@@ -1,5 +1,5 @@
 name: "AsmBlocks"
-version: "0.1.12"
+version: "0.1.13"
 description: "Custom WebAssembly functions with variable and list passthrough"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"

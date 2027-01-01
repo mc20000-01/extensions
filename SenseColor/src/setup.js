@@ -16,6 +16,7 @@ export function setup() {
   const hex = (n) => n.toString(16).padStart(2, "0");
   const point = new Float32Array(3);
   const tmp = new Uint8ClampedArray(4);
+  const candidateDrawables = [];
 
   let W = 0;
   let H = 0;
@@ -70,7 +71,7 @@ export function setup() {
     const cy = (i / CW) | 0;
     point[0] = -W / 2 + cx * CELL + CELL / 2;
     point[1] = H / 2 - cy * CELL - CELL / 2;
-    vm.renderer.sampleColor4b(point, [{ drawable: sd }], tmp);
+    sd.constructor.sampleColor4b(point, sd, tmp);
     data[i * 3] = tmp[0];
     data[i * 3 + 1] = tmp[1];
     data[i * 3 + 2] = tmp[2];

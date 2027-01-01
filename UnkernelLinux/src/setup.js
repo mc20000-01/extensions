@@ -68,6 +68,9 @@ export function setup() {
   let linuxPointerX = 0;
   let linuxPointerY = 0;
   let linuxCanvas = null;
+  let linuxCanvasCtx = null;
+  const textDecoder = new TextDecoder();
+  const textEncoder = new TextEncoder();
   let linuxDiskName = "kwdata";
   let linuxDiskVersion = "v1";
   let linuxActiveDiskBackend = "none";
@@ -552,7 +555,7 @@ export function setup() {
   const readLinuxSnapshotMeta = async (dir, name) => {
     try {
       const bytes = await readOpfsFileBytes(dir, `${name}.json`);
-      return JSON.parse(new TextDecoder().decode(bytes));
+      return JSON.parse(textDecoder.decode(bytes));
     } catch (err) {
       if (err && (err.name === "NotFoundError" || err.name === "SyntaxError")) return null;
       throw err;
@@ -771,7 +774,7 @@ export function setup() {
       if (typeof bytes === "string") return bytes;
       if (!bytes) return "";
       if (typeof TextDecoder === "function") {
-        return new TextDecoder().decode(bytes);
+        return textDecoder.decode(bytes);
       }
       return String.fromCharCode.apply(null, bytes);
     } catch {
@@ -1482,12 +1485,26 @@ export function setup() {
     if (typeof document === "undefined") {
       throw new Error("canvas is not available");
     }
-    if (!linuxCanvas) linuxCanvas = document.createElement("canvas");
+    if (!linuxCanvas) {
+      linuxCanvas = document.createElement("canvas");
+      linuxCanvasCtx = linuxCanvas.getContext("2d");
+    }
     linuxCanvas.width = frame.width;
     linuxCanvas.height = frame.height;
-    const ctx = linuxCanvas.getContext("2d");
+    const ctx = linuxCanvasCtx;
     if (!ctx) throw new Error("2d canvas context is not available");
-    const pixels = new Uint8ClampedArray(frame.data);
+    let pixels;
+    if (frame.data instanceof Uint8ClampedArray) {
+      pixels = frame.data;
+    } else if (ArrayBuffer.isView(frame.data)) {
+      pixels = new Uint8ClampedArray(
+        frame.data.buffer,
+        frame.data.byteOffset,
+        frame.data.byteLength,
+      );
+    } else {
+      pixels = new Uint8ClampedArray(frame.data);
+    }
     ctx.putImageData(new ImageData(pixels, frame.width, frame.height), 0, 0);
     return linuxCanvas;
   };
@@ -1502,7 +1519,7 @@ export function setup() {
   };
 
   const frameToPpmBytes = (frame) => {
-    const header = new TextEncoder().encode(`P6\n${frame.width} ${frame.height}\n255\n`);
+    const header = textEncoder.encode(`P6\n${frame.width} ${frame.height}\n255\n`);
     const out = new Uint8Array(header.length + frame.width * frame.height * 3);
     out.set(header, 0);
     let offset = header.length;

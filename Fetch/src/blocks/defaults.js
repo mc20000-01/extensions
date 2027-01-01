@@ -2,7 +2,7 @@ export function setHeader(args) {
   const name = String(args.NAME || "").trim();
   if (!name) return;
   const wanted = name.toLowerCase();
-  for (const key of Array.from(defaultHeaders.keys())) {
+  for (const key of defaultHeaders.keys()) {
     if (key.toLowerCase() === wanted) defaultHeaders.delete(key);
   }
   defaultHeaders.set(name, String(args.VALUE ?? ""));
@@ -10,7 +10,7 @@ export function setHeader(args) {
 
 export function removeHeader(args) {
   const wanted = String(args.NAME || "").toLowerCase();
-  for (const key of Array.from(defaultHeaders.keys())) {
+  for (const key of defaultHeaders.keys()) {
     if (key.toLowerCase() === wanted) defaultHeaders.delete(key);
   }
 }

@@ -2,6 +2,9 @@
 // handlers in src/blocks/ can use these names without imports.
 export function setup() {
   const { Cast } = Scratch;
+  const textDecoder = new TextDecoder();
+  const textEncoder = new TextEncoder();
+  const EMPTY_BYTES = new Uint8Array(0);
 
   const DEFAULT_WAT_URL = "https://cdn.jsdelivr.net/npm/wabt@1.0.39/+esm";
   const FALLBACK_WAT_URL = "https://esm.sh/wabt@1.0.39";
@@ -22,7 +25,7 @@ export function setup() {
 
   const errText = (err) => String(err && err.message ? err.message : err);
   const toF64 = (value) => {
-    const n = typeof value === "bigint" ? Number(value) : Number(value);
+    const n = Number(value);
     return Number.isFinite(n) ? n : 0;
   };
 
@@ -72,27 +75,37 @@ export function setup() {
     if (!runtime) return null;
     const wanted = String(name || "").trim();
     if (!wanted) return null;
-    const targets = Array.from(runtime.targets || []);
-    if (runtime.getEditingTarget) {
-      const edit = runtime.getEditingTarget();
-      if (edit && !targets.includes(edit)) targets.unshift(edit);
-    }
-    for (const target of targets) {
+    const findInTarget = (target) => {
+      if (!target) return null;
       try {
-        if (target && typeof target.lookupVariableByNameAndType === "function") {
+        if (typeof target.lookupVariableByNameAndType === "function") {
           const found = target.lookupVariableByNameAndType(wanted, "list");
           if (found) return found;
         }
       } catch {
         // Keep looking in the raw variable map below.
       }
-      const vars = (target && target.variables) || {};
-      for (const id of Object.keys(vars)) {
+      const vars = target.variables || {};
+      for (const id in vars) {
         const variable = vars[id];
         if (variable && variable.type === "list" && variable.name === wanted) {
           return variable;
         }
       }
+      return null;
+    };
+    let edit = null;
+    if (runtime.getEditingTarget) {
+      edit = runtime.getEditingTarget();
+      const found = findInTarget(edit);
+      if (found) return found;
+    }
+    const targets = runtime.targets || [];
+    for (let i = 0; i < targets.length; i++) {
+      const target = targets[i];
+      if (target === edit) continue;
+      const found = findInTarget(target);
+      if (found) return found;
     }
     return null;
   };
@@ -282,17 +295,35 @@ export function setup() {
         if (!memory) return "";
         const p = Number(ptr) >>> 0;
         const n = Number(len) >>> 0;
-        return new TextDecoder().decode(new Uint8Array(memory.buffer, p, n));
+        return textDecoder.decode(new Uint8Array(memory.buffer, p, n));
       } catch {
         return "";
       }
     };
-    const encodeText = (value) => new TextEncoder().encode(String(value ?? ""));
-    const varBytes = (index) => encodeText(inVars()[Number(index)]);
+    const encodeText = (value) => textEncoder.encode(String(value ?? ""));
+    const varBytes = (index) => {
+      const i = Number(index);
+      const current = state();
+      const cache = current.varBytes;
+      if (cache && cache[i] !== undefined) return cache[i];
+      const bytes = encodeText(inVars()[i]);
+      if (cache) cache[i] = bytes;
+      return bytes;
+    };
     const listItemBytes = (listIndex, itemIndex) => {
-      const list = inLists()[Number(listIndex)];
-      if (!Array.isArray(list)) return new Uint8Array(0);
-      return encodeText(list[Number(itemIndex)]);
+      const li = Number(listIndex);
+      const ii = Number(itemIndex);
+      const current = state();
+      const cache = current.listBytes;
+      const key = li + ":" + ii;
+      if (cache) {
+        const hit = cache.get(key);
+        if (hit !== undefined) return hit;
+      }
+      const list = inLists()[li];
+      const bytes = Array.isArray(list) ? encodeText(list[ii]) : EMPTY_BYTES;
+      if (cache) cache.set(key, bytes);
+      return bytes;
     };
     const getVar = (index) => toF64(inVars()[Number(index)]);
     const getListItem = (listIndex, itemIndex) => {
@@ -400,11 +431,11 @@ export function setup() {
 
   const findWasmExport = (record) => {
     const exports = (record.instance && record.instance.exports) || {};
-    const candidates = [record.name, "main", "run", "call"];
-    for (const name of candidates) {
-      if (typeof exports[name] === "function") return exports[name];
-    }
-    for (const key of Object.keys(exports)) {
+    if (typeof exports[record.name] === "function") return exports[record.name];
+    if (typeof exports.main === "function") return exports.main;
+    if (typeof exports.run === "function") return exports.run;
+    if (typeof exports.call === "function") return exports.call;
+    for (const key in exports) {
       if (typeof exports[key] === "function") return exports[key];
     }
     return null;
@@ -417,18 +448,23 @@ export function setup() {
       throw new Error(record.error || "wasm function is not compiled");
     }
     const values = parseValueList(valuesArg);
-    const inVars = record.inVars.map((_, index) =>
-      values[index] !== undefined ? values[index] : "",
-    );
+    const inVars = new Array(record.inVars.length);
+    for (let i = 0; i < inVars.length; i++) {
+      inVars[i] = values[i] !== undefined ? values[i] : "";
+    }
     const inLists = parseInputLists(listsArg, record);
-    const outVars = record.outVars.map(() => "");
-    const outLists = record.outLists.map(() => []);
+    const outVars = new Array(record.outVars.length).fill("");
+    const outLists = new Array(record.outLists.length).fill(null);
+    for (let i = 0; i < outLists.length; i++) outLists[i] = [];
+    const outSet = new Array(record.outVars.length).fill(false);
     const current = {
       inVars,
       inLists,
       outVars,
       outLists,
-      outSet: record.outVars.map(() => false),
+      outSet,
+      varBytes: [],
+      listBytes: new Map(),
       logs: [],
       returnValue: "",
       memory: record.memory,

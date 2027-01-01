@@ -176,7 +176,13 @@ export function setup() {
     // VM info
     vmVersion: () => versionText(),
     targetCount: (_, util) => util.target.runtime.targets.length,
-    cloneCount: (_, util) => util.target.runtime.targets.filter(t => t.isClone).length,
+    cloneCount: (_, util) => {
+      let count = 0;
+      for (const target of util.target.runtime.targets) {
+        if (target.isClone) count += 1;
+      }
+      return count;
+    },
   };
 
   // Capture frame from canvas/renderer

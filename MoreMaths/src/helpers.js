@@ -263,24 +263,31 @@ export function powerMod(base, exponent, modulus) {
 
 export function isPrimeNumber(value) {
   const n = Math.trunc(Scratch.Cast.toNumber(value));
-  if (!Number.isFinite(n) || n < 2) return false;
-  const small = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37];
-  for (const prime of small) {
+  if (!Number.isFinite(n) || n < 2 || !Number.isSafeInteger(n)) return false;
+  if (n <= PRIME_TABLE_LIMIT) {
+    buildPrimeTable();
+    return primeTable[n] !== primeTable[n - 1];
+  }
+  for (let i = 0; i < SMALL_PRIMES.length; i++) {
+    const prime = SMALL_PRIMES[i];
     if (n === prime) return true;
     if (n % prime === 0) return false;
   }
+  if (n <= NUMERIC_MODULUS_LIMIT) return millerRabinNumber(n);
   const modulus = BigInt(n);
   let exponent = modulus - 1n;
   let twos = 0;
-  while (exponent % 2n === 0n) {
-    exponent /= 2n;
+  while ((exponent & 1n) === 0n) {
+    exponent >>= 1n;
     twos += 1;
   }
-  for (const prime of small) {
-    let value = this.powerMod(BigInt(prime), exponent, modulus);
+  for (let i = 0; i < MILLER_RABIN_BASES.length; i++) {
+    const base = MILLER_RABIN_BASES[i];
+    if (base % modulus === 0n) continue;
+    let value = this.powerMod(base, exponent, modulus);
     if (value === 1n || value === modulus - 1n) continue;
     let witness = true;
-    for (let i = 1; i < twos; i++) {
+    for (let r = 1; r < twos; r++) {
       value = (value * value) % modulus;
       if (value === modulus - 1n) {
         witness = false;
@@ -423,9 +430,18 @@ export function mobiusOf(value) {
   const n = Math.trunc(Scratch.Cast.toNumber(value));
   if (!Number.isFinite(n) || n < 1) return 0;
   if (n === 1) return 1;
-  const distinct = this.distinctPrimeFactorsOf(n);
-  if (distinct.length !== this.primeFactorsOf(n).length) return 0;
-  return distinct.length % 2 === 0 ? 1 : -1;
+  const factors = this.primeFactorsOf(n);
+  let distinct = 0;
+  let repeated = false;
+  for (let i = 0; i < factors.length; i++) {
+    if (i > 0 && factors[i] === factors[i - 1]) {
+      repeated = true;
+      break;
+    }
+    distinct += 1;
+  }
+  if (repeated) return 0;
+  return distinct % 2 === 0 ? 1 : -1;
 }
 
 export function collatzStepsOf(value) {
@@ -446,14 +462,14 @@ export function digitsOf(value) {
   const digits = [];
   let rest = n;
   while (rest > 0) {
-    digits.unshift(rest % 10);
+    digits.push(rest % 10);
     rest = Math.floor(rest / 10);
   }
+  digits.reverse();
   return digits;
 }
 
 export function toBase(value, base) {
-  const alphabet = "0123456789abcdefghijklmnopqrstuvwxyz";
   const radix = Math.trunc(Scratch.Cast.toNumber(base));
   let n = Math.trunc(Scratch.Cast.toNumber(value));
   if (!Number.isFinite(n) || !Number.isInteger(radix)) return "";
@@ -463,14 +479,14 @@ export function toBase(value, base) {
   n = Math.abs(n);
   let text = "";
   while (n > 0) {
-    text = alphabet[n % radix] + text;
-    n = Math.floor(n / radix);
+    const rem = n % radix;
+    text = BASE_ALPHABET[rem] + text;
+    n = (n - rem) / radix;
   }
   return negative ? "-" + text : text;
 }
 
 export function fromBase(text, base) {
-  const alphabet = "0123456789abcdefghijklmnopqrstuvwxyz";
   const radix = Math.trunc(Scratch.Cast.toNumber(base));
   const source = Scratch.Cast.toString(text).trim().toLowerCase();
   if (!Number.isInteger(radix) || radix < 2 || radix > 36) return 0;
@@ -482,8 +498,11 @@ export function fromBase(text, base) {
   }
   if (body === "") return 0;
   let total = 0;
-  for (const character of body) {
-    const digit = alphabet.indexOf(character);
+  for (let i = 0; i < body.length; i++) {
+    const code = body.charCodeAt(i);
+    let digit = -1;
+    if (code >= 48 && code <= 57) digit = code - 48;
+    else if (code >= 97 && code <= 122) digit = code - 87;
     if (digit < 0 || digit >= radix) return 0;
     total = total * radix + digit;
   }
@@ -491,25 +510,11 @@ export function fromBase(text, base) {
 }
 
 export function toRoman(value) {
-  const table = [
-    [1000, "m"],
-    [900, "cm"],
-    [500, "d"],
-    [400, "cd"],
-    [100, "c"],
-    [90, "xc"],
-    [50, "l"],
-    [40, "xl"],
-    [10, "x"],
-    [9, "ix"],
-    [5, "v"],
-    [4, "iv"],
-    [1, "i"],
-  ];
   let n = Math.trunc(Scratch.Cast.toNumber(value));
   if (!Number.isFinite(n) || n < 1 || n > 3999) return "";
   let text = "";
-  for (const pair of table) {
+  for (let i = 0; i < ROMAN_NUMERALS.length; i++) {
+    const pair = ROMAN_NUMERALS[i];
     while (n >= pair[0]) {
       text += pair[1];
       n -= pair[0];
@@ -519,13 +524,12 @@ export function toRoman(value) {
 }
 
 export function fromRoman(text) {
-  const values = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
   const source = Scratch.Cast.toString(text).toLowerCase();
   let total = 0;
   for (let i = 0; i < source.length; i++) {
-    const current = values[source[i]];
+    const current = ROMAN_VALUES[source[i]];
     if (current === undefined) continue;
-    const next = values[source[i + 1]];
+    const next = ROMAN_VALUES[source[i + 1]];
     if (next !== undefined && next > current) total -= current;
     else total += current;
   }
@@ -673,14 +677,9 @@ export function regressionOf(xs, ys) {
 }
 
 export function lanczosSeries(shifted) {
-  const coefficients = [
-    0.99999999999980993, 676.5203681218851, -1259.1392167224028,
-    771.32342877765313, -176.61502916214059, 12.507343278686905,
-    -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
-  ];
-  let series = coefficients[0];
-  for (let i = 1; i < coefficients.length; i++) {
-    series += coefficients[i] / (shifted + i);
+  let series = LANCZOS_COEFFICIENTS[0];
+  for (let i = 1; i < LANCZOS_COEFFICIENTS.length; i++) {
+    series += LANCZOS_COEFFICIENTS[i] / (shifted + i);
   }
   return series;
 }
@@ -689,6 +688,9 @@ export function gammaOf(value) {
   const x = Scratch.Cast.toNumber(value);
   if (!Number.isFinite(x)) return x;
   if (x === 0) return Infinity;
+  if (Number.isInteger(x) && x > 0 && x <= 171) {
+    return FACTORIAL_TABLE[x - 1];
+  }
   if (x < 0.5) {
     return Math.PI / (Math.sin(Math.PI * x) * this.gammaOf(1 - x));
   }
@@ -705,6 +707,9 @@ export function gammaOf(value) {
 export function logGammaOf(value) {
   const x = Scratch.Cast.toNumber(value);
   if (!Number.isFinite(x) || x <= 0) return NaN;
+  if (Number.isInteger(x) && x <= 4097) {
+    return LOG_FACTORIAL_TABLE[x - 1];
+  }
   if (x < 0.5) {
     return (
       Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) -
@@ -726,6 +731,7 @@ export function erfOf(value) {
   if (!Number.isFinite(x)) return x;
   if (x === 0) return 0;
   const u = x * x;
+  const root = Math.sqrt(u);
   const half = 0.5;
   let result;
   if (u < half + 1) {
@@ -738,7 +744,7 @@ export function erfOf(value) {
       sum += term;
       if (Math.abs(term) <= Math.abs(sum) * 1e-17) break;
     }
-    result = (sum * Math.exp(-u) * Math.sqrt(u)) / Math.sqrt(Math.PI);
+    result = (sum * Math.exp(-u) * root) / SQRT_PI;
   } else {
     const tiny = 1e-300;
     let b = u + 1 - half;
@@ -757,7 +763,7 @@ export function erfOf(value) {
       h *= delta;
       if (Math.abs(delta - 1) <= 1e-17) break;
     }
-    result = 1 - (Math.exp(-u) * h * Math.sqrt(u)) / Math.sqrt(Math.PI);
+    result = 1 - (Math.exp(-u) * h * root) / SQRT_PI;
   }
   return x < 0 ? -result : result;
 }
@@ -780,11 +786,21 @@ export function normalPdfOf(value, mean, deviation) {
 export function randomNormalSample(mean, deviation) {
   const m = Scratch.Cast.toNumber(mean);
   const sd = Scratch.Cast.toNumber(deviation);
-  let u = 0;
-  let v = 0;
-  while (u === 0) u = Math.random();
-  while (v === 0) v = Math.random();
-  const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  let z;
+  if (hasSpareNormal) {
+    z = spareNormal;
+    hasSpareNormal = false;
+  } else {
+    let u = 0;
+    let v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    const radius = Math.sqrt(-2 * Math.log(u));
+    const angle = 2 * Math.PI * v;
+    z = radius * Math.cos(angle);
+    spareNormal = radius * Math.sin(angle);
+    hasSpareNormal = true;
+  }
   return m + sd * z;
 }
 
@@ -935,33 +951,18 @@ export function calcListMenuItems(editingTargetId) {
 export function lookupList(reference, util) {
   const key = Scratch.Cast.toString(reference === undefined ? "" : reference);
   if (key === "") return null;
-  const targets = [];
-  if (util && util.target) targets.push(util.target);
+  const target = util && util.target;
+  if (target) {
+    const found = listInTarget(target, key);
+    if (found) return found;
+  }
   if (
     util &&
     util.runtime &&
     typeof util.runtime.getTargetForStage === "function"
   ) {
-    targets.push(util.runtime.getTargetForStage());
-  }
-  for (const target of targets) {
-    if (!target) continue;
-    if (typeof target.lookupVariableById === "function") {
-      const byId = target.lookupVariableById(key);
-      if (byId && byId.type === "list") return byId;
-    }
-    if (typeof target.lookupVariableByNameAndType === "function") {
-      const byName = target.lookupVariableByNameAndType(key, "list");
-      if (byName && byName.type === "list") return byName;
-    }
-    const variables = target.variables;
-    if (variables) {
-      for (const id in variables) {
-        const variable = variables[id];
-        if (!variable || variable.type !== "list") continue;
-        if (id === key || variable.name === key) return variable;
-      }
-    }
+    const stage = util.runtime.getTargetForStage();
+    if (stage && stage !== target) return listInTarget(stage, key);
   }
   return null;
 }
@@ -984,13 +985,23 @@ export function joinNumbers(values) {
 export function inverseErrorFunctionOf(value) {
   const target = Scratch.Cast.toNumber(value);
   if (!Number.isFinite(target) || target <= -1 || target >= 1) return NaN;
-  let estimate = this.clampNum(target, -0.9999999, 0.9999999);
-  for (let i = 0; i < 100; i++) {
-    const slope = (2 / Math.sqrt(Math.PI)) * Math.exp(-estimate * estimate);
-    if (slope === 0) break;
-    const next = estimate - (this.erfOf(estimate) - target) / slope;
-    if (!Number.isFinite(next)) break;
-    estimate = next;
+  let p = (target + 1) / 2;
+  if (p <= 0) p = Number.MIN_VALUE;
+  else if (p >= 1) p = 1 - Number.EPSILON / 2;
+  let estimate = acklamQuantile(p) / Math.SQRT2;
+  // In the far tails erf rounds to +/-1, so Newton refinement would lose the
+  // small remaining tail. The rational estimate is already accurate there.
+  if (Math.abs(estimate) < 4.5) {
+    for (let i = 0; i < 8; i++) {
+      const slope = TWO_OVER_SQRT_PI * Math.exp(-estimate * estimate);
+      if (slope === 0) break;
+      const step = (this.erfOf(estimate) - target) / slope;
+      if (!Number.isFinite(step) || Math.abs(step) > 1) break;
+      const next = estimate - step;
+      const delta = Math.abs(next - estimate);
+      estimate = next;
+      if (delta <= 1e-15 * Math.max(1, Math.abs(estimate))) break;
+    }
   }
   return estimate;
 }
@@ -1127,7 +1138,7 @@ export function normalQuantileOf(probability, mean, deviation) {
   const centre = Scratch.Cast.toNumber(mean);
   if (!Number.isFinite(p) || p <= 0 || p >= 1) return NaN;
   if (!(sd > 0) || !Number.isFinite(centre)) return NaN;
-  return centre + sd * Math.SQRT2 * this.inverseErrorFunctionOf(2 * p - 1);
+  return centre + sd * acklamQuantile(p);
 }
 
 export function logNormalPdfOf(value, mean, deviation) {
@@ -2176,55 +2187,13 @@ export function convertBetween(value, fromKey, toKey) {
 }
 
 export function baseSymbolFor(dimension) {
-  const table = {
-    mass: "kg",
-    length: "m",
-    area: "m²",
-    volume: "m³",
-    time: "s",
-    speed: "m/s",
-    acceleration: "m/s²",
-    temperature: "K",
-    pressure: "Pa",
-    energy: "J",
-    power: "W",
-    force: "N",
-    data: "B",
-    frequency: "Hz",
-    density: "kg/m³",
-    angle: "°",
-    flow: "m³/s",
-    torque: "N·m",
-    activity: "Bq",
-    dose: "Sv",
-    fuel: "km/L",
-  };
-  return table[dimension] === undefined ? "" : table[dimension];
+  return Object.prototype.hasOwnProperty.call(BASE_SYMBOLS, dimension)
+    ? BASE_SYMBOLS[dimension]
+    : "";
 }
 
 export function baseUnitKeyFor(dimension) {
-  const table = {
-    mass: "kilogram",
-    length: "metre",
-    area: "squareMetre",
-    volume: "cubicMetre",
-    time: "second",
-    speed: "metrePerSecond",
-    acceleration: "metrePerSecondSquared",
-    temperature: "kelvin",
-    pressure: "pascal",
-    energy: "joule",
-    power: "watt",
-    force: "newton",
-    data: "byte",
-    frequency: "hertz",
-    density: "kilogramPerCubicMetre",
-    angle: "degrees",
-    flow: "cubicMetrePerSecond",
-    torque: "newtonMetre",
-    activity: "becquerel",
-    dose: "sievert",
-    fuel: "kilometresPerLitre",
-  };
-  return table[dimension] === undefined ? "" : table[dimension];
+  return Object.prototype.hasOwnProperty.call(BASE_UNIT_KEYS, dimension)
+    ? BASE_UNIT_KEYS[dimension]
+    : "";
 }

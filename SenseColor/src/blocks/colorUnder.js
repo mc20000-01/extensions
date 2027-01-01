@@ -15,11 +15,14 @@ export function colorUnder(args, util) {
   if (!stage) return "";
   const sid = stage.drawableID;
   // the backdrop comes from the cache, everything else is blended live
-  const touching = r._candidatesTouching(id, r._visibleDrawList || r._drawList) || [];
-  const cands = [];
-  for (let k = 0; k < touching.length; k++) {
-    const candidate = touching[k];
-    if (candidate.id !== sid && candidate.drawable) cands.push(candidate.drawable);
+  const touching = r._candidatesTouching(id, r._visibleDrawList || r._drawList);
+  const cands = candidateDrawables;
+  cands.length = 0;
+  if (touching) {
+    for (let k = 0; k < touching.length; k++) {
+      const candidate = touching[k];
+      if (candidate.id !== sid && candidate.drawable) cands.push(candidate.drawable);
+    }
   }
 
   const step = Math.max(

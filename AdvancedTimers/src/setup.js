@@ -4,7 +4,7 @@ export function setup() {
   const nowMs = performance.now.bind(performance);
 
   // factors from milliseconds. Accept symbols, abbreviations and full names.
-  const PER_MS = {
+  const PER_MS = Object.assign(Object.create(null), {
     s: 1e-3,
     sec: 1e-3,
     secs: 1e-3,
@@ -27,8 +27,8 @@ export function setup() {
     nsecs: 1e6,
     nanosecond: 1e6,
     nanoseconds: 1e6,
-  };
-  // cache resolved factors so hot timer loops only do one Map lookup
+  });
+  // cache normalized aliases, but keep it bounded and never cache unknown keys
   const factorCache = new Map(Object.entries(PER_MS));
   const factor = (unit) => {
     if (unit === undefined || unit === null) return 1;
@@ -36,13 +36,16 @@ export function setup() {
       const hit = factorCache.get(unit);
       if (hit !== undefined) return hit;
       const key = unit.trim().toLowerCase();
-      const f = PER_MS[key] ?? 1;
-      factorCache.set(unit, f);
-      if (key) factorCache.set(key, f);
+      const cached = factorCache.get(key);
+      if (cached !== undefined) return cached;
+      const f = PER_MS[key];
+      if (f === undefined) return 1;
+      if (factorCache.size < 256) factorCache.set(key, f);
       return f;
     }
     const key = String(unit).trim().toLowerCase();
-    return PER_MS[key] ?? 1;
+    const f = PER_MS[key];
+    return f === undefined ? 1 : f;
   };
 
   const recOf = (name) => {

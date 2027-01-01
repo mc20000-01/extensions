@@ -112,9 +112,9 @@ export function setup() {
     const out = {};
     for (const [key, value] of defaultHeaders) out[key] = value;
     const parsed = parseHeaders(extra);
-    for (const name of Object.keys(parsed)) {
+    for (const name in parsed) {
       const wanted = name.toLowerCase();
-      for (const key of Object.keys(out)) {
+      for (const key in out) {
         if (key.toLowerCase() === wanted) delete out[key];
       }
       out[name] = parsed[name];

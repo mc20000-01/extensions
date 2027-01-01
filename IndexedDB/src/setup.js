@@ -731,23 +731,37 @@ export function setup() {
     return IDB_KEY_RANGE.upperBound(high, flags.highOpen);
   };
 
-  const idbGetField = (record, fieldPath) => {
+  const idbPathCache = new Map();
+  const idbParseFieldPath = (fieldPath) => {
     const raw = String(fieldPath ?? "").trim();
-    if (!raw) return record;
-    const parts = raw
-      .replace(/\[["']?([^\]"']+)["']?\]/g, ".$1")
-      .split(".")
-      .map((part) => part.trim())
-      .filter(Boolean);
+    if (!raw) return null;
+    let parts = idbPathCache.get(raw);
+    if (!parts) {
+      parts = raw
+        .replace(/\[["']?([^\]"']+)["']?\]/g, ".$1")
+        .split(".")
+        .map((part) => part.trim())
+        .filter(Boolean);
+      if (idbPathCache.size > 512) idbPathCache.clear();
+      idbPathCache.set(raw, parts);
+    }
+    return parts;
+  };
+
+  const idbGetFieldParts = (record, parts) => {
+    if (!parts) return record;
     let current = record;
-    for (const part of parts) {
+    for (let i = 0; i < parts.length; i++) {
       if (current === undefined || current === null) return undefined;
-      current = current[part];
+      current = current[parts[i]];
     }
     return current;
   };
 
-  const idbFieldMatches = (fieldValue, matchArg, valueArg) => {
+  const idbGetField = (record, fieldPath) =>
+    idbGetFieldParts(record, idbParseFieldPath(fieldPath));
+
+  const idbPrepareFieldMatcher = (matchArg, valueArg) => {
     const match = String(matchArg ?? "contains")
       .trim()
       .toLowerCase()
@@ -755,19 +769,19 @@ export function setup() {
     const rawValue = String(valueArg ?? "");
     const target = idbParseValue(rawValue);
     if (match === "exists") {
-      return fieldValue !== undefined && fieldValue !== null;
+      return (fieldValue) => fieldValue !== undefined && fieldValue !== null;
     }
     if (match === "regex" || match === "matchesregex") {
-      return new RegExp(rawValue, "i").test(idbValueText(fieldValue));
+      const regex = new RegExp(rawValue, "i");
+      return (fieldValue) => regex.test(idbValueText(fieldValue));
     }
     if (match === "equals") {
       if (target !== null && typeof target === "object") {
-        return idbValueText(fieldValue) === idbValueText(target);
+        const targetText = idbValueText(target);
+        return (fieldValue) => idbValueText(fieldValue) === targetText;
       }
-      return (
-        fieldValue === target ||
-        idbValueText(fieldValue) === rawValue
-      );
+      return (fieldValue) =>
+        fieldValue === target || idbValueText(fieldValue) === rawValue;
     }
     if (
       match === "greaterthan" ||
@@ -775,26 +789,39 @@ export function setup() {
       match === "lessthan" ||
       match === "lt"
     ) {
-      if (fieldValue === undefined || fieldValue === null) return false;
-      const numericField = typeof fieldValue === "number" || !Number.isNaN(Number(fieldValue));
-      const numericTarget = typeof target === "number" || !Number.isNaN(Number(rawValue));
-      let left;
-      let right;
-      if (numericField && numericTarget && rawValue.trim() !== "") {
-        left = Number(fieldValue);
-        right = Number(target);
-      } else {
-        left = idbValueText(fieldValue).toLowerCase();
-        right = idbValueText(target).toLowerCase();
-      }
-      if (match === "greaterthan" || match === "gt") return left > right;
-      return left < right;
+      const numericTarget =
+        typeof target === "number" || !Number.isNaN(Number(rawValue));
+      const targetNumber = Number(target);
+      const targetText = idbValueText(target).toLowerCase();
+      const hasTarget = rawValue.trim() !== "";
+      const greater = match === "greaterthan" || match === "gt";
+      return (fieldValue) => {
+        if (fieldValue === undefined || fieldValue === null) return false;
+        const numericField =
+          typeof fieldValue === "number" || !Number.isNaN(Number(fieldValue));
+        let left;
+        let right;
+        if (numericField && numericTarget && hasTarget) {
+          left = Number(fieldValue);
+          right = targetNumber;
+        } else {
+          left = idbValueText(fieldValue).toLowerCase();
+          right = targetText;
+        }
+        return greater ? left > right : left < right;
+      };
     }
     const needle = idbValueText(target).toLowerCase();
-    const haystack = idbValueText(fieldValue).toLowerCase();
-    if (match === "startswith") return haystack.startsWith(needle);
-    if (match === "endswith") return haystack.endsWith(needle);
-    return haystack.includes(needle);
+    if (match === "startswith") {
+      return (fieldValue) =>
+        idbValueText(fieldValue).toLowerCase().startsWith(needle);
+    }
+    if (match === "endswith") {
+      return (fieldValue) =>
+        idbValueText(fieldValue).toLowerCase().endsWith(needle);
+    }
+    return (fieldValue) =>
+      idbValueText(fieldValue).toLowerCase().includes(needle);
   };
 
   const idbSearch = async (storeArg, textArg, entriesOnly) => {
@@ -818,19 +845,11 @@ export function setup() {
     entriesOnly,
   ) => {
     const entries = await idbQueryEntries(storeArg);
-    const match = String(matchArg ?? "contains")
-      .trim()
-      .toLowerCase()
-      .replace(/[\s_-]+/g, "");
-    let regex = null;
-    if (match === "regex" || match === "matchesregex") {
-      regex = new RegExp(String(valueArg ?? ""), "i");
-    }
-    const matches = entries.filter(({ value }) => {
-      const fieldValue = idbGetField(value, fieldArg);
-      if (regex) return regex.test(idbValueText(fieldValue));
-      return idbFieldMatches(fieldValue, matchArg, valueArg);
-    });
+    const parts = idbParseFieldPath(fieldArg);
+    const matchesField = idbPrepareFieldMatcher(matchArg, valueArg);
+    const matches = entries.filter(({ value }) =>
+      matchesField(idbGetFieldParts(value, parts)),
+    );
     return idbFormatJSON(entriesOnly ? matches : matches.map((entry) => entry.value));
   };
 

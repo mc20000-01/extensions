@@ -24,9 +24,12 @@ export const setup = [
     let lastCommand = "";
     let lastDurationMs = 0;
     let requestRunning = false;
+    let activeRequestCount = 0;
     let bridgeUrl = DEFAULT_BRIDGE_URL;
     let bridgePassword = "";
     let timeoutMs = DEFAULT_TIMEOUT_MS;
+    let healthCheck = null;
+    let healthCheckKey = "";
 
     const clearOutput = () => {
       lastOutput = "";
@@ -85,6 +88,8 @@ export const setup = [
     const resetConnection = () => {
       bridgeUrl = DEFAULT_BRIDGE_URL;
       bridgePassword = "";
+      healthCheck = null;
+      healthCheckKey = "";
     };
 
     // The extension outlives a project, so do not let a newly loaded project

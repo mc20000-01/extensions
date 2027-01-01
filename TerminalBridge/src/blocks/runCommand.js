@@ -4,6 +4,7 @@ export async function runCommand(args) {
   lastOutput = "";
   lastError = "";
   lastExitCode = null;
+  activeRequestCount += 1;
   requestRunning = true;
   const started = performance.now();
 
@@ -40,7 +41,8 @@ export async function runCommand(args) {
     lastExitCode = null;
   } finally {
     lastDurationMs = performance.now() - started;
-    requestRunning = false;
+    activeRequestCount = Math.max(0, activeRequestCount - 1);
+    requestRunning = activeRequestCount > 0;
     fireOutput();
   }
 

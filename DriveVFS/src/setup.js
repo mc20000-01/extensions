@@ -105,26 +105,44 @@ export function setup() {
     return found;
   };
 
+  const NORMALIZE_CACHE_MAX = 1024;
+  const normalizeCache = new Map();
   const normalizePath = (input) => {
-    let text = String(input ?? "")
-      .trim()
-      .replace(/\\/g, "/");
-    if (!text) return "";
-    if (!prefixes.has(text[0])) {
-      text = "!" + (text.startsWith("/") ? "" : "/") + text;
+    const cacheable = typeof input === "string";
+    if (cacheable) {
+      const hit = normalizeCache.get(input);
+      if (hit !== undefined) return hit;
     }
-    const prefix = text[0];
-    const parts = text.slice(1).split("/").filter(Boolean);
-    const out = [];
-    for (const part of parts) {
-      if (part === ".") continue;
-      if (part === "..") {
-        out.pop();
-        continue;
+    let text = String(input ?? "").trim();
+    if (text.indexOf("\\") !== -1) text = text.replace(/\\/g, "/");
+    let result;
+    if (!text) {
+      result = "";
+    } else {
+      if (!prefixes.has(text[0])) {
+        text = "!" + (text.startsWith("/") ? "" : "/") + text;
       }
-      out.push(part);
+      const prefix = text[0];
+      const parts = text.slice(1).split("/");
+      const out = [];
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i];
+        if (!part || part === ".") continue;
+        if (part === "..") {
+          out.pop();
+          continue;
+        }
+        out.push(part);
+      }
+      result = prefix + (out.length ? "/" + out.join("/") : "");
     }
-    return prefix + (out.length ? "/" + out.join("/") : "");
+    if (cacheable) {
+      if (normalizeCache.size >= NORMALIZE_CACHE_MAX) {
+        normalizeCache.delete(normalizeCache.keys().next().value);
+      }
+      normalizeCache.set(input, result);
+    }
+    return result;
   };
 
   const parentPath = (path) => {
@@ -153,6 +171,7 @@ export function setup() {
 
   const resolvePath = (input) => {
     let path = normalizePath(input);
+    if (!path || (path[0] !== "@" && path[0] !== "~")) return path;
     const seen = new Set();
     while (path && !seen.has(path)) {
       seen.add(path);

@@ -52,6 +52,116 @@ export function setup() {
     FACTORIAL_TABLE[i] = FACTORIAL_TABLE[i - 1] * i;
   }
 
+  const LOG_FACTORIAL_TABLE = new Float64Array(4097);
+  for (let i = 1; i <= 4096; i++) {
+    LOG_FACTORIAL_TABLE[i] = LOG_FACTORIAL_TABLE[i - 1] + Math.log(i);
+  }
+
+  const LANCZOS_COEFFICIENTS = [
+    0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+    771.32342877765313, -176.61502916214059, 12.507343278686905,
+    -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
+  ];
+  const SMALL_PRIMES = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37];
+  const MILLER_RABIN_BASES = [
+    2n, 325n, 9375n, 28178n, 450775n, 9780504n, 1795265022n,
+  ];
+  const MILLER_RABIN_NUMBER_BASES = [
+    2, 325, 9375, 28178, 450775, 9780504, 1795265022,
+  ];
+  const NUMERIC_MODULUS_LIMIT = 94906265;
+  const ROMAN_NUMERALS = [
+    [1000, "m"],
+    [900, "cm"],
+    [500, "d"],
+    [400, "cd"],
+    [100, "c"],
+    [90, "xc"],
+    [50, "l"],
+    [40, "xl"],
+    [10, "x"],
+    [9, "ix"],
+    [5, "v"],
+    [4, "iv"],
+    [1, "i"],
+  ];
+  const ROMAN_VALUES = {
+    i: 1,
+    v: 5,
+    x: 10,
+    l: 50,
+    c: 100,
+    d: 500,
+    m: 1000,
+  };
+  const BASE_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";
+  const BASE_SYMBOLS = {
+    mass: "kg",
+    length: "m",
+    area: "m²",
+    volume: "m³",
+    time: "s",
+    speed: "m/s",
+    acceleration: "m/s²",
+    temperature: "K",
+    pressure: "Pa",
+    energy: "J",
+    power: "W",
+    force: "N",
+    data: "B",
+    frequency: "Hz",
+    density: "kg/m³",
+    angle: "°",
+    flow: "m³/s",
+    torque: "N·m",
+    activity: "Bq",
+    dose: "Sv",
+    fuel: "km/L",
+  };
+  const BASE_UNIT_KEYS = {
+    mass: "kilogram",
+    length: "metre",
+    area: "squareMetre",
+    volume: "cubicMetre",
+    time: "second",
+    speed: "metrePerSecond",
+    acceleration: "metrePerSecondSquared",
+    temperature: "kelvin",
+    pressure: "pascal",
+    energy: "joule",
+    power: "watt",
+    force: "newton",
+    data: "byte",
+    frequency: "hertz",
+    density: "kilogramPerCubicMetre",
+    angle: "degrees",
+    flow: "cubicMetrePerSecond",
+    torque: "newtonMetre",
+    activity: "becquerel",
+    dose: "sievert",
+    fuel: "kilometresPerLitre",
+  };
+  const A258 = [
+    -3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2,
+    1.38357751867269e2, -3.066479806614716e1, 2.506628277459239,
+  ];
+  const B258 = [
+    -5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2,
+    6.680131188771972e1, -1.328068155288572e1,
+  ];
+  const C258 = [
+    -7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838,
+    -2.549732539343734, 4.374664141464968, 2.938163982698783,
+  ];
+  const D258 = [
+    7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996,
+    3.754408661907416,
+  ];
+  const SQRT_PI = Math.sqrt(Math.PI);
+  const TWO_OVER_SQRT_PI = 2 / SQRT_PI;
+  let spareNormal = 0;
+  let hasSpareNormal = false;
+
   const PHYSICS_CONSTANTS = {
     speedOfLight: 299792458,
     speedOfSoundInAir: 343,
@@ -501,5 +611,83 @@ export function setup() {
       }
     }
     return large[1];
+  }
+
+  function acklamQuantile(p) {
+    const low = 0.02425;
+    const high = 1 - low;
+    if (p < low) {
+      const q = Math.sqrt(-2 * Math.log(p));
+      return (
+        (((((C258[0] * q + C258[1]) * q + C258[2]) * q + C258[3]) * q + C258[4]) * q + C258[5]) /
+        ((((D258[0] * q + D258[1]) * q + D258[2]) * q + D258[3]) * q + 1)
+      );
+    }
+    if (p > high) {
+      const q = Math.sqrt(-2 * Math.log(1 - p));
+      return -(
+        (((((C258[0] * q + C258[1]) * q + C258[2]) * q + C258[3]) * q + C258[4]) * q + C258[5]) /
+        ((((D258[0] * q + D258[1]) * q + D258[2]) * q + D258[3]) * q + 1)
+      );
+    }
+    const q = p - 0.5;
+    const r = q * q;
+    return (
+      (((((A258[0] * r + A258[1]) * r + A258[2]) * r + A258[3]) * r + A258[4]) * r + A258[5]) * q /
+      (((((B258[0] * r + B258[1]) * r + B258[2]) * r + B258[3]) * r + B258[4]) * r + 1)
+    );
+  }
+
+  function millerRabinNumber(n) {
+    let d = n - 1;
+    let s = 0;
+    while ((d & 1) === 0) {
+      d >>= 1;
+      s += 1;
+    }
+    for (let i = 0; i < MILLER_RABIN_NUMBER_BASES.length; i++) {
+      const base = MILLER_RABIN_NUMBER_BASES[i] % n;
+      if (base === 0) continue;
+      let x = 1;
+      let factor = base;
+      let power = d;
+      while (power > 0) {
+        if (power % 2 === 1) x = (x * factor) % n;
+        factor = (factor * factor) % n;
+        power = Math.floor(power / 2);
+      }
+      if (x === 1 || x === n - 1) continue;
+      let composite = true;
+      for (let r = 1; r < s; r++) {
+        x = (x * x) % n;
+        if (x === n - 1) {
+          composite = false;
+          break;
+        }
+      }
+      if (composite) return false;
+    }
+    return true;
+  }
+
+  function listInTarget(target, key) {
+    if (!target) return null;
+    if (typeof target.lookupVariableById === "function") {
+      const byId = target.lookupVariableById(key);
+      if (byId && byId.type === "list") return byId;
+    }
+    if (typeof target.lookupVariableByNameAndType === "function") {
+      const byName = target.lookupVariableByNameAndType(key, "list");
+      if (byName && byName.type === "list") return byName;
+    }
+    const variables = target.variables;
+    if (variables) {
+      for (const id in variables) {
+        const variable = variables[id];
+        if (!variable || variable.type !== "list") continue;
+        if (id === key || variable.name === key) return variable;
+      }
+    }
+    return null;
   }
 }

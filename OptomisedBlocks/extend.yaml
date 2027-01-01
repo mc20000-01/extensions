@@ -1,5 +1,5 @@
 name: "Optimised Blocks"
-version: "0.3.0"
+version: "0.3.1"
 description: "Fast compiled functions with warp mode, batched runs, all at once, and end-of-frame blocks"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
