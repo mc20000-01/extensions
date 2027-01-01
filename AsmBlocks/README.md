@@ -88,6 +88,12 @@ that supports range requests.
 - `ubuntu` from [unoci.dev](https://unoci.dev/), which converts OCI images on demand
 - `debian:docker` from the [unContainer registry](https://registry.uncontainer.dev/)
 
+GitHub release links send no CORS header, so browsers cannot read them.
+The extension sends GitHub distro links through the CORS mirrors
+`https://gh-proxy.com/` and `https://gh-proxy.org/` first. If a mirror
+fails, the boot retries the next mirror, then the direct URL, then the
+unoci.dev image for `alpine` or `debian`.
+
 `all distros` reports the names as a JSON array
 (`["alpine","arch","debian","debian:docker","ubuntu"]`). Use
 `set linux distro [name] url [url]` to add or replace a name, and

@@ -9,7 +9,13 @@ export function setup() {
     "https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs";
   const FALLBACK_LINUX_URL =
     "https://unpkg.com/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs";
-  const DEFAULT_LINUX_DISTROS = {
+  // GitHub release assets send no CORS header, so browsers cannot read them.
+  // These mirrors add CORS and keep Range support.
+  const LINUX_GITHUB_PROXIES = [
+    "https://gh-proxy.com/",
+    "https://gh-proxy.org/",
+  ];
+  const LINUX_GITHUB_DISTROS = {
     alpine:
       "https://github.com/pithings/unkernel/releases/download/v0.3.0-261211-8c60aa6/alpine.erofs",
     arch: "https://github.com/swarooppatilx/unkernel/releases/download/v0.2.0-261128-5b180b1/arch.erofs",
@@ -17,6 +23,17 @@ export function setup() {
       "https://github.com/pithings/unkernel/releases/download/v0.3.0-261211-8c60aa6/debian.erofs",
     "debian:docker":
       "https://github.com/iddar/uncontainer/releases/download/image-debian-docker-v2/debian-docker.erofs",
+  };
+  const LINUX_UNOCI_DISTROS = {
+    alpine: "https://unoci.dev/v0/docker.io/library/alpine:latest",
+    debian: "https://unoci.dev/v0/docker.io/library/debian:latest",
+  };
+  const DEFAULT_LINUX_DISTROS = {
+    alpine: LINUX_GITHUB_PROXIES[0] + LINUX_GITHUB_DISTROS.alpine,
+    arch: LINUX_GITHUB_PROXIES[0] + LINUX_GITHUB_DISTROS.arch,
+    debian: LINUX_GITHUB_PROXIES[0] + LINUX_GITHUB_DISTROS.debian,
+    "debian:docker":
+      LINUX_GITHUB_PROXIES[0] + LINUX_GITHUB_DISTROS["debian:docker"],
     ubuntu: "https://unoci.dev/v0/docker.io/library/ubuntu:26.04",
   };
 
@@ -629,6 +646,54 @@ export function setup() {
     return url;
   };
 
+  const linuxDistroCandidates = (name, url) => {
+    const out = [];
+    const add = (item) => {
+      if (item && !out.includes(item)) out.push(item);
+    };
+    if (!url) return out;
+    if (/^https?:\/\/(github\.com|release-assets\.githubusercontent\.com)\//i.test(url)) {
+      for (const base of LINUX_GITHUB_PROXIES) add(base + url);
+    }
+    add(url);
+    add(LINUX_UNOCI_DISTROS[name]);
+    return out;
+  };
+
+  const resolveLinuxDistroCandidates = (value) => {
+    const text = Cast.toString(value).trim();
+    if (!text) return [""];
+    if (/^https?:\/\//i.test(text) || text.startsWith("/")) {
+      return linuxDistroCandidates("", text);
+    }
+    const key = text.toLowerCase();
+    const url = linuxDistroUrls[key];
+    if (!url) {
+      throw new Error(
+        `unknown linux distro "${text}" (known: ${linuxDistroNames().join(", ")})`,
+      );
+    }
+    return linuxDistroCandidates(key, url);
+  };
+
+  const createLinuxKernel = async (sdk, options, distroValue) => {
+    const candidates = resolveLinuxDistroCandidates(distroValue);
+    let lastErr = null;
+    for (const url of candidates) {
+      const attempt = { ...options };
+      if (url) attempt.distro = url;
+      else delete attempt.distro;
+      try {
+        const vm = await sdk.createKernel(attempt);
+        options.distro = url || "";
+        return vm;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error("could not boot linux");
+  };
+
   const setLinuxDistroUrl = (nameArg, urlArg) => {
     let name = Cast.toString(nameArg).trim().toLowerCase();
     if (!name) throw new Error("linux distro name is empty");
@@ -1179,8 +1244,10 @@ export function setup() {
         }
       },
     };
-    const distroUrl = resolveLinuxDistro(distro);
-    if (distroUrl) options.distro = distroUrl;
+    const distroCandidates = resolveLinuxDistroCandidates(distro);
+    if (!distroCandidates || distroCandidates.length === 0) {
+      throw new Error("no linux distro url to boot");
+    }
     if (linuxSoundEnabled) options.sound = await ensureLinuxAudioOut();
     if (linuxMicEnabled) options.soundIn = await ensureLinuxAudioIn();
     if (linuxCameraEnabled) options.camera = await ensureLinuxCamera();
@@ -1198,7 +1265,7 @@ export function setup() {
     }
     let vm;
     try {
-      vm = await sdk.createKernel(options);
+      vm = await createLinuxKernel(sdk, options, distro);
     } catch (err) {
       if (useOpfs) {
         throw new Error(
@@ -1384,7 +1451,7 @@ export function setup() {
     linuxAttachedMic = linuxMicEnabled;
     linuxAttachedCamera = linuxCameraEnabled;
     linuxMemoryMiB = memoryMiB;
-    const vm = await sdk.createKernel(options);
+    const vm = await createLinuxKernel(sdk, options, options.distro || "");
     linuxVm = vm;
     linuxBooted = true;
     linuxDiskName = diskBackend === "opfs" ? safeLinuxDiskName(meta.diskName) : linuxDiskName;
