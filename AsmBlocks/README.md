@@ -101,8 +101,17 @@ unoci.dev image for `alpine` or `debian`.
 
 The browser SDK is downloaded on first boot from
 `https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs`.
-Use `set linux vm url [url]` to point at another copy. `linux vm running?`,
-`linux last error` and `linux shell running?` report state.
+Use `set linux vm url [url]` to point at another copy. If the URL is a
+distro image (`.erofs`, `unoci.dev` or a GitHub release asset), the block
+keeps the SDK URL and remembers the image for `boot linux vm` when `distro`
+is empty, so `set linux vm url [linux distro [name] url]` also works.
+`linux vm running?`, `linux last error` and `linux shell running?` report
+state. Boot and shell errors are also written to the Linux terminal output.
+
+The first shell can take up to two minutes to open on large images such as
+`debian:docker`. With the default disk name `kwdata`, `debian:docker` uses
+the disk `kwdata-debian-docker` so its Debian overlay does not collide with
+the `debian` distro when you switch between them.
 
 ### CLI in and out
 

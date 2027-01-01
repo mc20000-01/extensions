@@ -1,6 +1,10 @@
 export function setLinuxUrl(args) {
-  linuxSdkUrl = Cast.toString(args.URL).trim() || DEFAULT_LINUX_URL;
-  linuxSdk = null;
+  try {
+    setLinuxUrlValue(args.URL);
+    linuxLastError = "";
+  } catch (err) {
+    linuxLastError = errText(err);
+  }
 }
 
 export function linuxAllDistros() {
@@ -37,6 +41,7 @@ export async function bootLinux(args) {
     );
   } catch (err) {
     linuxLastError = errText(err);
+    noteLinuxError(linuxLastError);
     linuxVm = null;
     linuxBooted = false;
     linuxShell = null;
@@ -58,6 +63,7 @@ export async function bootLinuxWithDisk(args) {
     );
   } catch (err) {
     linuxLastError = errText(err);
+    noteLinuxError(linuxLastError);
     linuxVm = null;
     linuxBooted = false;
     linuxShell = null;
@@ -143,6 +149,7 @@ export async function resumeLinuxFromSnapshot(args) {
     await restoreLinuxSnapshot(args.NAME);
   } catch (err) {
     linuxLastError = errText(err);
+    noteLinuxError(linuxLastError);
     linuxVm = null;
     linuxBooted = false;
     linuxShell = null;
@@ -215,6 +222,7 @@ export async function startLinuxShell(args) {
     await startLinuxShellVm(Cast.toNumber(args.COLS), Cast.toNumber(args.ROWS));
   } catch (err) {
     linuxLastError = errText(err);
+    noteLinuxError(linuxLastError);
   }
 }
 

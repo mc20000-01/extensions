@@ -99,6 +99,7 @@ export function setup() {
   let linuxAudioIn = null;
   let linuxCamera = null;
   let linuxDistroUrls = { ...DEFAULT_LINUX_DISTROS };
+  let linuxBootDistroUrl = "";
 
   const errText = (err) => String(err && err.message ? err.message : err);
 
@@ -694,6 +695,28 @@ export function setup() {
     throw lastErr || new Error("could not boot linux");
   };
 
+  const isLinuxImageUrl = (url) => {
+    if (/\.(erofs|img|raw|iso)(?:[?#]|$)/i.test(url)) return true;
+    if (/^https?:\/\/unoci\.dev\//i.test(url)) return true;
+    if (/^https?:\/\/(gh-proxy\.(com|org)\/)?github\.com\/.+\/releases\/download\//i.test(url)) {
+      return true;
+    }
+    return Object.values(linuxDistroUrls).includes(url);
+  };
+
+  const setLinuxUrlValue = (value) => {
+    const url = Cast.toString(value).trim() || DEFAULT_LINUX_URL;
+    if (isLinuxImageUrl(url)) {
+      // Distro image URLs are not ES modules. Keep the SDK URL and use
+      // this image when boot has no distro name.
+      linuxBootDistroUrl = url;
+      return;
+    }
+    linuxSdkUrl = url;
+    linuxSdk = null;
+    linuxBootDistroUrl = "";
+  };
+
   const setLinuxDistroUrl = (nameArg, urlArg) => {
     let name = Cast.toString(nameArg).trim().toLowerCase();
     if (!name) throw new Error("linux distro name is empty");
@@ -1125,6 +1148,12 @@ export function setup() {
     }
   };
 
+  const noteLinuxError = (err) => {
+    const line = `[asmblocks] ${errText(err)}`;
+    appendLinuxTerminal(`\r\n${line}\r\n`);
+    return line;
+  };
+
   const decodeTerminalBytes = (bytes) => {
     try {
       if (typeof bytes === "string") return bytes;
@@ -1210,7 +1239,7 @@ export function setup() {
     linuxPointerX = 0;
     linuxPointerY = 0;
     linuxBooted = false;
-    const requestedDisk =
+    let requestedDisk =
       diskName !== undefined && diskName !== null && Cast.toString(diskName).trim()
         ? safeLinuxDiskName(diskName)
         : safeLinuxDiskName(linuxDiskName);
@@ -1244,9 +1273,20 @@ export function setup() {
         }
       },
     };
-    const distroCandidates = resolveLinuxDistroCandidates(distro);
+    let distroInput = Cast.toString(distro).trim();
+    if (!distroInput && linuxBootDistroUrl) distroInput = linuxBootDistroUrl;
+    const distroCandidates = resolveLinuxDistroCandidates(distroInput);
     if (!distroCandidates || distroCandidates.length === 0) {
       throw new Error("no linux distro url to boot");
+    }
+    // debian:docker derives from Debian and keeps the same /data/distros/debian
+    // overlay name. Give it its own default disk so switching distros works.
+    if (
+      requestedDisk === "kwdata" &&
+      (/(^|[^a-z0-9])debian[:_-]?docker/i.test(distroInput) ||
+        distroCandidates.some((url) => /debian-docker\.erofs/i.test(url)))
+    ) {
+      requestedDisk = "kwdata-debian-docker";
     }
     if (linuxSoundEnabled) options.sound = await ensureLinuxAudioOut();
     if (linuxMicEnabled) options.soundIn = await ensureLinuxAudioIn();
@@ -1265,7 +1305,7 @@ export function setup() {
     }
     let vm;
     try {
-      vm = await createLinuxKernel(sdk, options, distro);
+      vm = await createLinuxKernel(sdk, options, distroInput);
     } catch (err) {
       if (useOpfs) {
         throw new Error(
@@ -1469,7 +1509,9 @@ export function setup() {
       typeof vm.attach === "function"
     ) {
       try {
-        const shell = await vm.attach(snap.ttys[0]);
+        const shell = await vm.attach(snap.ttys[0], {
+          timeout: linuxDistro ? 120000 : 30000,
+        });
         linuxShell = shell;
         linuxShellRunning = true;
         pumpShellOutput(shell);
@@ -1512,17 +1554,28 @@ export function setup() {
     const r = clampInt(rows, 5, 120, 24);
     linuxConsoleCols = c;
     linuxConsoleRows = r;
+    const spawnTimeout = linuxDistro ? 120000 : 30000;
+    const noTerminalServer = (err) =>
+      Boolean(err && err.code === "ETIMEDOUT") ||
+      /no terminal server/i.test(errText(err));
     let shell;
     try {
       shell = await vm.spawn(undefined, undefined, {
         cols: c,
         rows: r,
         detachable: true,
+        timeout: spawnTimeout,
       });
-    } catch {
+    } catch (err) {
+      if (noTerminalServer(err)) throw err;
       try {
-        shell = await vm.spawn(undefined, undefined, { cols: c, rows: r });
-      } catch {
+        shell = await vm.spawn(undefined, undefined, {
+          cols: c,
+          rows: r,
+          timeout: spawnTimeout,
+        });
+      } catch (err2) {
+        if (noTerminalServer(err2)) throw err2;
         shell = await vm.spawn();
         try {
           if (shell.resize) shell.resize(c, r);
