@@ -33,7 +33,7 @@
           <button id="run" disabled>Update and download</button>
         </div>
         <p class="muted">Known exts.sdisk.us marketplace extensions are remapped to their latest download URL. Supports <code>project.json</code> and Fractch/MWP files (<code>mwp.json</code>, <code>*.fractch</code>).</p>
-        <p class="muted" id="build">build: 2026-12-31-mwp-gitindex-2</p>
+        <p class="muted" id="build">build: 2026-12-31-mwp-gitindex-3</p>
       </div>
 
       <div class="panel">
@@ -232,10 +232,35 @@
         return new Uint8Array(digest);
       }
 
-      async function updateGitIndexForChangedFiles(zip, changedTexts) {
+      async function deflateZlib(bytes) {
+        if (typeof CompressionStream === 'undefined') {
+          throw new Error('CompressionStream is not available in this browser');
+        }
+        const cs = new CompressionStream('deflate');
+        const stream = new Blob([bytes]).stream().pipeThrough(cs);
+        const buf = await new Response(stream).arrayBuffer();
+        return new Uint8Array(buf);
+      }
+
+      async function makeGitBlobObject(contentBytes) {
+        const content = contentBytes instanceof Uint8Array ? contentBytes : new Uint8Array(contentBytes);
+        const header = textEncoder.encode(`blob ${content.length}\0`);
+        const raw = concatBytes([header, content]);
+        const sha = Array.from(await sha1Bytes(raw)).map(b => b.toString(16).padStart(2, '0')).join('');
+        const compressed = await deflateZlib(raw);
+        return { sha, compressed, raw };
+      }
+
+      function gitObjectPath(prefix, sha) {
+        const clean = String(sha || '').toLowerCase();
+        return `${prefix}.git/objects/${clean.slice(0,2)}/${clean.slice(2)}`;
+      }
+
+      async function repairGitIndexes(zip, originalTexts = new Map()) {
         const indexNames = Object.keys(zip.files).filter(n => !zip.files[n].dir && (n === '.git/index' || n.endsWith('/.git/index')));
         if (!indexNames.length) return 0;
         let totalPatched = 0;
+
         for (const indexName of indexNames) {
           const idx = new Uint8Array(await zip.files[indexName].async('uint8array'));
           if (idx.length < 12 + 20) continue;
@@ -253,15 +278,10 @@
           const body = idx.slice(0, idx.length - 20);
           const out = body.slice();
           let off = 12;
-          const wanted = new Map();
           const prefix = indexName.slice(0, -('.git/index'.length));
-          for (const [name, text] of changedTexts.entries()) {
-            let rel = name;
-            if (prefix && rel.startsWith(prefix)) rel = rel.slice(prefix.length);
-            rel = rel.replace(/^\.?\//, '');
-            wanted.set(rel, await gitBlobSha1(text));
-          }
           let patched = 0;
+          let objectsAdded = 0;
+
           for (let n = 0; n < entryCount; n++) {
             const entryStart = off;
             if (off + 62 > out.length) throw new Error(`Invalid git index entry ${n} in ${indexName}`);
@@ -269,114 +289,53 @@
             let nameEnd = off;
             while (nameEnd < out.length && out[nameEnd] !== 0) nameEnd++;
             if (nameEnd >= out.length) throw new Error(`Invalid git index path for entry ${n} in ${indexName}`);
-            let path = textDecoder.decode(out.slice(off, nameEnd));
+            const path = textDecoder.decode(out.slice(off, nameEnd));
             off = nameEnd + 1;
             const entryLen = off - entryStart;
             const pad = (8 - (entryLen % 8)) % 8;
             off += pad;
-            if (wanted.has(path)) {
-              const sha = hexToBytes(wanted.get(path));
-              out.set(sha, entryStart + 40);
+
+            const fileName = prefix + path;
+            const entry = zip.files[fileName];
+            if (!entry || entry.dir) continue;
+            const content = new Uint8Array(await entry.async('uint8array'));
+            const blob = await makeGitBlobObject(content);
+            const objPath = gitObjectPath(prefix, blob.sha);
+            const oldSha = Array.from(out.slice(entryStart + 40, entryStart + 60)).map(b => b.toString(16).padStart(2, '0')).join('');
+
+            if (oldSha !== blob.sha) {
+              out.set(hexToBytes(blob.sha), entryStart + 40);
               patched++;
               log(`updated git index hash for ${path}`);
-            } else {
-              const alt = path.replace(/^\.?\//, '');
-              if (wanted.has(alt)) {
-                const sha = hexToBytes(wanted.get(alt));
-                out.set(sha, entryStart + 40);
-                patched++;
-                log(`updated git index hash for ${path}`);
+            }
+
+            if (!zip.files[objPath]) {
+              zip.file(objPath, blob.compressed);
+              objectsAdded++;
+              log(`wrote git blob ${blob.sha.slice(0,12)} for ${path}`);
+            }
+
+            if (originalTexts.has(fileName)) {
+              const oldBytes = textEncoder.encode(String(originalTexts.get(fileName)));
+              const oldBlob = await makeGitBlobObject(oldBytes);
+              const oldPath = gitObjectPath(prefix, oldBlob.sha);
+              if (!zip.files[oldPath]) {
+                zip.file(oldPath, oldBlob.compressed);
+                objectsAdded++;
+                log(`kept git blob ${oldBlob.sha.slice(0,12)} for ${path} (old ref)`);
               }
             }
           }
-          if (patched > 0) {
+
+          if (patched > 0 || objectsAdded > 0) {
             const checksum = await sha1Bytes(out);
-            const final = concatBytes([out, checksum]);
-            zip.file(indexName, final);
+            zip.file(indexName, concatBytes([out, checksum]));
             totalPatched += patched;
-            log(`wrote ${indexName} (${patched} entr${patched === 1 ? 'y' : 'ies'} updated)`);
+            log(`wrote ${indexName} (${patched} hash${patched === 1 ? '' : 'es'} updated, ${objectsAdded} blob object${objectsAdded === 1 ? '' : 's'} added)`);
           }
         }
         return totalPatched;
       }
-
-      async function main() {
-        const file = fileInput.files[0];
-        if (!file) return;
-        run.disabled = true;
-        resetLog(`Reading ${file.name}...`);
-        try {
-          const buf = await file.arrayBuffer();
-          const zip = await JSZip.loadAsync(buf);
-          const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
-          if (!names.length) throw new Error('Zip is empty');
-
-          const projectNames = names.filter(n => n.replace(/^\.\//,'') === 'project.json' || n.endsWith('/project.json') || n.split('/').pop() === 'project.json');
-          const jsonNames = names.filter(n => isJsonName(n));
-          const fractchNames = names.filter(n => isFractchName(n));
-
-          const targets = [];
-          for (const n of projectNames) targets.push({ name: n, kind: 'project-json' });
-          for (const n of jsonNames) if (!targets.some(t => t.name === n)) targets.push({ name: n, kind: 'json' });
-          for (const n of fractchNames) if (!targets.some(t => t.name === n)) targets.push({ name: n, kind: 'fractch' });
-
-          if (!targets.length) throw new Error('No project.json, .json, or .fractch files found in archive');
-
-          let totalChanges = 0;
-          const changedIds = new Set();
-          const touchedFiles = [];
-
-          for (const target of targets) {
-            const entry = zip.files[target.name];
-            if (!entry) continue;
-            const raw = await entry.async('string');
-
-            if (target.kind === 'project-json' || target.kind === 'json') {
-              let parsed;
-              try { parsed = JSON.parse(raw); } catch (e) {
-                if (target.kind === 'project-json') throw new Error(`project.json is not valid JSON: ${e.message}`);
-                log(`skip ${target.name} (invalid JSON)`);
-                continue;
-              }
-              const beforeIds = new Set();
-              const originalLog = log;
-              // capture IDs by scanning result via normalize on strings in updater logs is noisy; detect from URLs directly
-              const r = updateJsonNode(parsed, target.name.endsWith('project.json') ? 'project' : target.name);
-              if (r.changes > 0) {
-                // collect changed ids by rescanning diffed URLs in serialized form? easier: scan both old/new strings.
-                const oldStr = raw;
-                const newStr = JSON.stringify(r.node);
-                const idRe = /\/@sandisk\/([a-z0-9_-]+)(?:\/|$)/gi;
-                let m;
-                while ((m = idRe.exec(newStr))) changedIds.add(m[1].toLowerCase());
-                // better: detect from replacements by looking for known latest urls present now but not before
-                for (const ext of KNOWN) {
-                  const u = latestUrl(ext.id);
-                  if (newStr.includes(u) && !oldStr.includes(u)) changedIds.add(String(ext.id).toLowerCase());
-                }
-                zip.file(target.name, JSON.stringify(r.node));
-                totalChanges += r.changes;
-                touchedFiles.push(target.name);
-                log(`wrote ${target.name} (${r.changes} change${r.changes === 1 ? '' : 's'})`);
-              } else {
-                log(`no changes in ${target.name}`);
-              }
-            } else {
-              const r = replaceKnownUrlsInText(raw, target.name);
-              if (r.changes > 0) {
-                for (const ext of KNOWN) {
-                  const u = latestUrl(ext.id);
-                  if (r.text.includes(u) && !raw.includes(u)) changedIds.add(String(ext.id).toLowerCase());
-                }
-                zip.file(target.name, r.text);
-                totalChanges += r.changes;
-                touchedFiles.push(target.name);
-                log(`wrote ${target.name} (${r.changes} change${r.changes === 1 ? '' : 's'})`);
-              } else {
-                log(`no changes in ${target.name}`);
-              }
-            }
-          }
 
           if (totalChanges > 0) {
             const changedTexts = new Map();
@@ -388,8 +347,11 @@
               }
             }
             if (changedTexts.size) {
-              await updateGitIndexForChangedFiles(zip, changedTexts);
+              await repairGitIndexes(zip, originalTexts);
             }
+          } else {
+            // Even if no URL replacements were needed, repair missing git blob objects for index entries when present.
+            await repairGitIndexes(zip, originalTexts);
           }
 
           if (totalChanges === 0) {
