@@ -47,7 +47,8 @@ Linux terminal (`linux run line`) because the first install can take longer
 than the 30 second timeout of `linux exec`. The command waits for DNS and
 sets a fallback static guest address (`10.0.2.15`), gateway (`10.0.2.2`) and
 DNS (`10.0.2.3`) if DHCP has not set the default route or
-`/etc/resolv.conf`. It installs the framebuffer video driver and evdev input
+`/etc/resolv.conf`. It uses `sudo` or `doas` when the image user is not root.
+It installs the framebuffer video driver and evdev input
 driver, or uses libinput on Tiny Core, so Xorg draws on `/dev/fb0` and opens
 the VM keyboard, mouse and tablet. Tiny Core has no udevd, so the command
 writes small udev database entries for the VM input devices before Xorg

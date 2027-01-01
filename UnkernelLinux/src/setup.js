@@ -151,12 +151,15 @@ export function setup() {
   };
 
   const LINUX_WM_NET_WAIT =
+    "if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then S=sudo; " +
+    "elif command -v doas >/dev/null 2>&1 && doas true 2>/dev/null; then S=doas; " +
+    "else S=; fi; " +
     "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do grep -q nameserver /etc/resolv.conf 2>/dev/null && grep -q '^eth0[[:space:]]*00000000' /proc/net/route 2>/dev/null && break; sleep 1; done; " +
     "if ! grep -q nameserver /etc/resolv.conf 2>/dev/null || ! grep -q '^eth0[[:space:]]*00000000' /proc/net/route 2>/dev/null; then " +
-    "ip link set eth0 up 2>/dev/null || ifconfig eth0 up 2>/dev/null; " +
-    "ip addr add 10.0.2.15/24 dev eth0 2>/dev/null || ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up 2>/dev/null; " +
-    "ip route replace default via 10.0.2.2 2>/dev/null || route add default gw 10.0.2.2 2>/dev/null; " +
-    "rm -f /etc/resolv.conf 2>/dev/null; printf 'nameserver 10.0.2.3\\n' > /etc/resolv.conf; fi";
+    "$S ip link set eth0 up 2>/dev/null || $S ifconfig eth0 up 2>/dev/null; " +
+    "$S ip addr add 10.0.2.15/24 dev eth0 2>/dev/null || $S ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up 2>/dev/null; " +
+    "$S ip route replace default via 10.0.2.2 2>/dev/null || $S route add default gw 10.0.2.2 2>/dev/null; " +
+    "echo nameserver 10.0.2.3 | $S tee /etc/resolv.conf >/dev/null; fi";
   // Tiny Core ships libinput, not xf86-input-evdev, so point its input
   // config at the driver that is installed. libinput asks libudev for a
   // database entry before it opens a path device, and Tiny Core has no
@@ -176,11 +179,11 @@ export function setup() {
     "if [ -f /etc/X11/xorg.conf.d/20-kw-input.conf ]; then " +
     "$S sed -i 's/Driver \"evdev\"/Driver \"libinput\"/g' /etc/X11/xorg.conf.d/20-kw-input.conf 2>/dev/null || true; fi; ";
   const linuxWmStartCommand = (install, wm, config = "") =>
-    `${LINUX_WM_NET_WAIT}; if command -v sudo >/dev/null 2>&1; then S=sudo; else S=; fi; ` +
+    `${LINUX_WM_NET_WAIT}; ` +
     `(command -v Xorg >/dev/null 2>&1 && command -v ${wm} >/dev/null 2>&1 || (${install})) && ` +
     `${config}` +
     `($S Xorg :0 -ac -nolisten tcp >/tmp/kw-xorg.log 2>&1 &) && sleep 2 && ` +
-    `(DISPLAY=:0 ${wm} >/tmp/kw-wm.log 2>&1 &)`;
+    `(DISPLAY=:0 ${wm} >/tmp/kw-wm.log 2>&1 &);`;
   const LINUX_WM_START_COMMANDS = {
     alpine: linuxWmStartCommand(
       "$S /etc/kw-apk-enable && $S apk add --no-cache xorg-server xf86-video-fbdev xf86-input-evdev fluxbox",

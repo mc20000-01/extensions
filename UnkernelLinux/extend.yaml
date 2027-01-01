@@ -1,5 +1,5 @@
 name: "Unkernel Linux"
-version: "0.2.0"
+version: "0.2.1"
 description: "unkernel Linux VM with OPFS disks, snapshots, CLI, mouse, keyboard, sound, microphone, camera, framebuffer and named distro blocks"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
