@@ -337,25 +337,83 @@
         return totalPatched;
       }
 
-          if (totalChanges > 0) {
-            const changedTexts = new Map();
-            for (const name of touchedFiles) {
-              const entry = zip.files[name];
-              if (!entry || entry.dir) continue;
-              if (isJsonName(name) || isFractchName(name) || name.endsWith('project.json')) {
-                changedTexts.set(name, await entry.async('string'));
+      async function main() {
+        const file = fileInput.files[0];
+        if (!file) return;
+        run.disabled = true;
+        resetLog(`Reading ${file.name}...`);
+        try {
+          const buf = await file.arrayBuffer();
+          const zip = await JSZip.loadAsync(buf);
+          const names = Object.keys(zip.files).filter(n => !zip.files[n].dir);
+          if (!names.length) throw new Error('Zip is empty');
+
+          const projectNames = names.filter(n => n.replace(/^\.\//,'') === 'project.json' || n.endsWith('/project.json') || n.split('/').pop() === 'project.json');
+          const jsonNames = names.filter(n => isJsonName(n));
+          const fractchNames = names.filter(n => isFractchName(n));
+
+          const targets = [];
+          for (const n of projectNames) targets.push({ name: n, kind: 'project-json' });
+          for (const n of jsonNames) if (!targets.some(t => t.name === n)) targets.push({ name: n, kind: 'json' });
+          for (const n of fractchNames) if (!targets.some(t => t.name === n)) targets.push({ name: n, kind: 'fractch' });
+
+          if (!targets.length) throw new Error('No project.json, .json, or .fractch files found in archive');
+
+          let totalChanges = 0;
+          const changedIds = new Set();
+          const touchedFiles = [];
+          const originalTexts = new Map();
+
+          for (const target of targets) {
+            const entry = zip.files[target.name];
+            if (!entry) continue;
+            const raw = await entry.async('string');
+
+            if (target.kind === 'project-json' || target.kind === 'json') {
+              let parsed;
+              try { parsed = JSON.parse(raw); } catch (e) {
+                if (target.kind === 'project-json') throw new Error(`project.json is not valid JSON: ${e.message}`);
+                log(`skip ${target.name} (invalid JSON)`);
+                continue;
+              }
+              const r = updateJsonNode(parsed, target.name.endsWith('project.json') ? 'project' : target.name);
+              if (r.changes > 0) {
+                const oldStr = raw;
+                const newStr = JSON.stringify(r.node);
+                for (const ext of KNOWN) {
+                  const u = latestUrl(ext.id);
+                  if (newStr.includes(u) && !oldStr.includes(u)) changedIds.add(String(ext.id).toLowerCase());
+                }
+                zip.file(target.name, newStr);
+                originalTexts.set(target.name, oldStr);
+                totalChanges += r.changes;
+                touchedFiles.push(target.name);
+                log(`wrote ${target.name} (${r.changes} change${r.changes === 1 ? '' : 's'})`);
+              } else {
+                log(`no changes in ${target.name}`);
+              }
+            } else {
+              const r = replaceKnownUrlsInText(raw, target.name);
+              if (r.changes > 0) {
+                for (const ext of KNOWN) {
+                  const u = latestUrl(ext.id);
+                  if (r.text.includes(u) && !raw.includes(u)) changedIds.add(String(ext.id).toLowerCase());
+                }
+                zip.file(target.name, r.text);
+                originalTexts.set(target.name, raw);
+                totalChanges += r.changes;
+                touchedFiles.push(target.name);
+                log(`wrote ${target.name} (${r.changes} change${r.changes === 1 ? '' : 's'})`);
+              } else {
+                log(`no changes in ${target.name}`);
               }
             }
-            if (changedTexts.size) {
-              await repairGitIndexes(zip, originalTexts);
-            }
-          } else {
-            // Even if no URL replacements were needed, repair missing git blob objects for index entries when present.
-            await repairGitIndexes(zip, originalTexts);
           }
 
+          await repairGitIndexes(zip, originalTexts);
+
           if (totalChanges === 0) {
-            log('\nNo known extension URLs needed updating.');
+            log('\nNo known extension URLs needed updating (git metadata was still checked/repaired).');
           } else {
             log(`\nUpdated ${totalChanges} URL(s) in ${touchedFiles.length} file(s).`);
             if (changedIds.size) log(`Extensions: ${[...changedIds].join(', ')}`);
