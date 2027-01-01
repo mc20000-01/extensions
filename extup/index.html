@@ -32,8 +32,8 @@
         <div>
           <button id="run" disabled>Update and download</button>
         </div>
-        <p class="muted">Known exts.sdisk.us marketplace extensions are remapped to their latest download URL. Supports <code>project.json</code> and Fractch/MWP files (<code>mwp.json</code>, <code>*.fractch</code>).</p>
-        <p class="muted" id="build">build: 2026-12-31-mwp-gitindex-3</p>
+        <p class="muted">Known exts.sdisk.us marketplace extensions are remapped to their latest blob URL. Marketplace version download URLs are resolved to blob URLs. Supports <code>project.json</code> and Fractch/MWP files (<code>mwp.json</code>, <code>*.fractch</code>).</p>
+        <p class="muted" id="build">build: 2026-12-31-blob-urls-1</p>
       </div>
 
       <div class="panel">
@@ -47,6 +47,53 @@
       const KNOWN = [{"id": "advancedtimers", "name": "Advanced Timers"}, {"id": "asmblocks", "name": "AsmBlocks"}, {"id": "assets", "name": "Assets"}, {"id": "browserdata", "name": "browser data"}, {"id": "commentblocks", "name": "Comment Blocks"}, {"id": "drivevfs", "name": "Drive VFS"}, {"id": "fetch", "name": "Fetch"}, {"id": "moremaths", "name": "More Maths"}, {"id": "optomisedblocks", "name": "Optimised Blocks"}, {"id": "pentablet", "name": "Pens and Tablets"}, {"id": "sandui", "name": "SandUI"}, {"id": "sensecolor", "name": "Sense Color"}, {"id": "terminalbridge", "name": "Terminal Bridge"}, {"id": "vmtools", "name": "VM Tools"}];
       const byId = new Map(KNOWN.map(e => [String(e.id).toLowerCase(), e]));
       const latestUrl = (id) => `https://marketplace.sdisk.us/api/v1/@sandisk/${String(id).toLowerCase()}/versions/latest/download`;
+      const changedIds = new Set();
+      const blobCache = new Map();
+      const MARKETPLACE_DOWNLOAD_RE = /^(https?:\/\/marketplace\.sdisk\.us)\/api\/v1\/@([^/?#]+)\/([^/?#]+)\/versions\/([^/?#]+)\/download(?:\?[^#]*)?(?:#.*)?$/i;
+
+      async function resolveMarketplaceBlobUrl(value) {
+        if (typeof value !== 'string') return null;
+        const m = value.trim().match(MARKETPLACE_DOWNLOAD_RE);
+        if (!m) return null;
+        const origin = m[1];
+        const namespace = m[2];
+        const id = m[3];
+        const version = m[4];
+        const key = [origin, namespace, id, version].join('\0').toLowerCase();
+        if (blobCache.has(key)) return blobCache.get(key);
+
+        let digest = null;
+        try {
+          const metaUrl = `${origin}/api/v1/@${encodeURIComponent(namespace)}/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}`;
+          const res = await fetch(metaUrl, { headers: { Accept: 'application/json' } });
+          if (res.ok) {
+            const data = await res.json();
+            const raw = data && data.dist && (data.dist.digest || data.dist.sha256);
+            const dm = typeof raw === 'string' && raw.trim().match(/^sha256:([0-9a-f]{64})$/i);
+            if (dm) digest = dm[1].toLowerCase();
+          }
+        } catch (err) {
+          log(`could not read marketplace metadata for ${namespace}/${id}@${version}: ${err && err.message ? err.message : err}`);
+        }
+
+        if (!digest) {
+          try {
+            const res = await fetch(value);
+            if (res.ok) {
+              const buf = await res.arrayBuffer();
+              const hash = await crypto.subtle.digest('SHA-256', buf);
+              digest = Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+          } catch (err) {
+            log(`could not resolve marketplace download ${value}: ${err && err.message ? err.message : err}`);
+          }
+        }
+
+        if (!digest) return null;
+        const blobUrl = `${origin}/api/v1/blobs/${digest}`;
+        blobCache.set(key, blobUrl);
+        return blobUrl;
+      }
 
       const fileInput = document.getElementById('zip');
       const run = document.getElementById('run');
@@ -77,20 +124,31 @@
         return null;
       }
 
-      function normalizeExtensionUrl(value, keyHint) {
+      async function normalizeExtensionUrl(value, keyHint) {
+        if (typeof value === 'string') {
+          const resolved = await resolveMarketplaceBlobUrl(value);
+          if (resolved) {
+            const blobId = detectKnownId(value) || detectKnownId(keyHint);
+            if (value === resolved) return { changed: false, value, id: blobId };
+            if (blobId) changedIds.add(String(blobId).toLowerCase());
+            return { changed: true, value: resolved, id: blobId, old: value };
+          }
+        }
         const keyId = detectKnownId(keyHint);
         const valId = detectKnownId(value);
         const id = valId || keyId;
         if (!id) return { changed: false, value, id: null };
-        const next = latestUrl(id);
+        const latest = latestUrl(id);
+        const next = (await resolveMarketplaceBlobUrl(latest)) || latest;
         if (value === next) return { changed: false, value, id };
+        changedIds.add(String(id).toLowerCase());
         return { changed: true, value: next, id, old: value };
       }
 
-      function updateJsonNode(node, keyHint='') {
+      async function updateJsonNode(node, keyHint='') {
         let changes = 0;
         if (typeof node === 'string') {
-          const r = normalizeExtensionUrl(node, keyHint);
+          const r = await normalizeExtensionUrl(node, keyHint);
           if (r.changed) {
             changes++;
             log(`updated ${keyHint || 'string'}`);
@@ -104,7 +162,7 @@
           const out = [];
           for (let i = 0; i < node.length; i++) {
             const hint = keyHint === 'extensions' ? String(node[i] ?? i) : `${keyHint}[${i}]`;
-            const r = updateJsonNode(node[i], hint);
+            const r = await updateJsonNode(node[i], hint);
             out.push(r.node);
             changes += r.changes;
           }
@@ -117,7 +175,7 @@
               const map = {};
               for (const [ek, ev] of Object.entries(v)) {
                 if (typeof ev === 'string') {
-                  const r = normalizeExtensionUrl(ev, ek);
+                  const r = await normalizeExtensionUrl(ev, ek);
                   if (r.changed) {
                     map[ek] = r.value;
                     changes++;
@@ -129,7 +187,7 @@
                     if (r.id) log(`ok extensionURLs[${JSON.stringify(ek)}] (${r.id})`);
                   }
                 } else {
-                  const rr = updateJsonNode(ev, `extensionURLs.${ek}`);
+                  const rr = await updateJsonNode(ev, `extensionURLs.${ek}`);
                   map[ek] = rr.node;
                   changes += rr.changes;
                 }
@@ -140,7 +198,7 @@
               for (let i = 0; i < v.length; i++) {
                 const ev = v[i];
                 if (typeof ev === 'string') {
-                  const r = normalizeExtensionUrl(ev, ev);
+                  const r = await normalizeExtensionUrl(ev, ev);
                   if (r.changed) {
                     arr.push(r.value);
                     changes++;
@@ -152,14 +210,14 @@
                     if (r.id) log(`ok extensions[${i}] (${r.id})`);
                   }
                 } else {
-                  const rr = updateJsonNode(ev, `extensions[${i}]`);
+                  const rr = await updateJsonNode(ev, `extensions[${i}]`);
                   arr.push(rr.node);
                   changes += rr.changes;
                 }
               }
               out[k] = arr;
             } else {
-              const rr = updateJsonNode(v, k);
+              const rr = await updateJsonNode(v, k);
               out[k] = rr.node;
               changes += rr.changes;
             }
@@ -169,18 +227,28 @@
         return { node, changes: 0 };
       }
 
-      function replaceKnownUrlsInText(text, filename) {
-        let out = String(text);
+      async function replaceKnownUrlsInText(text, filename) {
+        const source = String(text);
+        const re = /(["'`])(https?:\/\/[^"'`\s]+)(["'`])/g;
+        let out = '';
+        let last = 0;
         let changes = 0;
-        out = out.replace(/(["'`])(https?:\/\/[^"'`\s]+)(["'`])/g, (m, q1, url, q2) => {
-          const r = normalizeExtensionUrl(url, url);
-          if (!r.changed) return m;
-          changes++;
-          log(`updated URL in ${filename}`);
-          log(`  old: ${r.old}`);
-          log(`  new: ${r.value}`);
-          return q1 + r.value + q2;
-        });
+        let m;
+        while ((m = re.exec(source)) !== null) {
+          out += source.slice(last, m.index);
+          const r = await normalizeExtensionUrl(m[2], m[2]);
+          if (!r.changed) {
+            out += m[0];
+          } else {
+            changes++;
+            log(`updated URL in ${filename}`);
+            log(`  old: ${r.old}`);
+            log(`  new: ${r.value}`);
+            out += m[1] + r.value + m[3];
+          }
+          last = re.lastIndex;
+        }
+        out += source.slice(last);
         return { text: out, changes };
       }
 
@@ -360,7 +428,7 @@
           if (!targets.length) throw new Error('No project.json, .json, or .fractch files found in archive');
 
           let totalChanges = 0;
-          const changedIds = new Set();
+          changedIds.clear();
           const touchedFiles = [];
           const originalTexts = new Map();
 
@@ -376,7 +444,7 @@
                 log(`skip ${target.name} (invalid JSON)`);
                 continue;
               }
-              const r = updateJsonNode(parsed, target.name.endsWith('project.json') ? 'project' : target.name);
+              const r = await updateJsonNode(parsed, target.name.endsWith('project.json') ? 'project' : target.name);
               if (r.changes > 0) {
                 const oldStr = raw;
                 const newStr = JSON.stringify(r.node);
@@ -393,7 +461,7 @@
                 log(`no changes in ${target.name}`);
               }
             } else {
-              const r = replaceKnownUrlsInText(raw, target.name);
+              const r = await replaceKnownUrlsInText(raw, target.name);
               if (r.changes > 0) {
                 for (const ext of KNOWN) {
                   const u = latestUrl(ext.id);

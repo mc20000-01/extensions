@@ -79,8 +79,19 @@ Other blocks: `wasm functions` (JSON names), `wasm function [name] defined?`,
 `boot linux vm memory [512] MB display [640] x [480] distro [url]` starts an
 [unkernel](https://github.com/pithings/unkernel) browser VM. Leave `distro`
 empty for the base BusyBox shell. A distro image URL needs an http(s) server
-that supports range requests. `all distros` reports the base distro names as a
-JSON array (`["alpine","debian"]`). `stop linux vm` stops it.
+that supports range requests.
+
+`distro` accepts a URL or a known name:
+
+- `alpine` and `debian` from the unkernel release for this SDK version
+- `arch` from the Arch Linux ARM image in the [unkernel PR](https://github.com/pithings/unkernel/pull/58) fork release
+- `ubuntu` from [unoci.dev](https://unoci.dev/), which converts OCI images on demand
+- `debian:docker` from the [unContainer registry](https://registry.uncontainer.dev/)
+
+`all distros` reports the names as a JSON array
+(`["alpine","arch","debian","debian:docker","ubuntu"]`). Use
+`set linux distro [name] url [url]` to add or replace a name, and
+`linux distro [name] url` to read its URL. `stop linux vm` stops it.
 
 The browser SDK is downloaded on first boot from
 `https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs`.
@@ -113,6 +124,27 @@ Use `set linux vm url [url]` to point at another copy. `linux vm running?`,
 - `linux [keyboard/mouse/tablet/display] open?`
 - `linux pointer x` and `linux pointer y` report the tracked pointer position
 - `release all linux input` releases held keys and buttons
+
+### Sound, microphone and camera
+
+These devices attach at boot. Turn them on before `boot linux vm`, because a
+running VM keeps the devices it started with. Browsers ask for the microphone
+and camera only when a guest program first uses them. The page needs a click,
+tap or key press to start sound.
+
+- `turn linux sound [on/off]` adds a sound card (ALSA `hw:0,0` and `/dev/dsp`)
+- `linux sound state` reports `idle`, `waiting`, `running`, `unavailable` or `off`
+- `resume linux sound` starts or resumes the audio output from a click
+- `turn linux microphone [on/off]` adds microphone capture to the sound card
+- `linux microphone state` reports `idle`, `asking`, `waiting`, `running`, `denied`, `unavailable` or `off`
+- `retry linux microphone` asks for the microphone again after a refusal
+- `turn linux camera [on/off]` adds a V4L2 camera at `/dev/video0`
+- `linux camera state` reports `idle`, `asking`, `running`, `denied`, `unavailable` or `off`
+- `retry linux camera` asks for the camera again after a refusal
+- `linux media status` reports all three devices as JSON
+
+Snapshots include the sound, microphone and camera flags and attach the same
+devices when resumed.
 
 ### Images and pixels
 

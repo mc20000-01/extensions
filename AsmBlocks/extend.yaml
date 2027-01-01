@@ -1,6 +1,6 @@
 name: "AsmBlocks"
-version: "0.1.7"
-description: "Custom WebAssembly functions with variable and list passthrough, plus an unkernel Linux VM with OPFS disks, snapshots, CLI, mouse, keyboard and framebuffer blocks"
+version: "0.1.8"
+description: "Custom WebAssembly functions with variable and list passthrough, plus an unkernel Linux VM with OPFS disks, snapshots, CLI, mouse, keyboard, sound, microphone, camera, framebuffer and named distro blocks"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
 
@@ -53,6 +53,11 @@ extension:
         - "mouse"
         - "tablet"
         - "display"
+    onOff:
+      acceptReporters: true
+      items:
+        - "on"
+        - "off"
 
   menuIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+CiAgPGRlZnM+CiAgICA8Y2xpcFBhdGggaWQ9InIiPjxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiByeD0iMjgiLz48L2NsaXBQYXRoPgogIDwvZGVmcz4KICA8ZyBjbGlwLXBhdGg9InVybCgjcikiPgogICAgPHJlY3Qgd2lkdGg9IjEyOCIgaGVpZ2h0PSIxMjgiIGZpbGw9IiM5MTVkODIiLz4KICAgIDxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICAgICA8cGF0aCBkPSJNMzYgNDQgNTggNjQgMzYgODQiLz4KICAgICAgPHBhdGggZD0iTTY0IDg0aDI2Ii8+CiAgICA8L2c+CiAgICA8cmVjdCB4PSI5MiIgeT0iOTIiIHdpZHRoPSIyOCIgaGVpZ2h0PSIyOCIgcng9IjciIGZpbGw9IiM5MTVkODIiLz4KICAgIDxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZmZmZiIgc3Ryb2tlLXdpZHRoPSIyLjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICAgIDxwYXRoIGQ9Ik0xMDAgMTAxaDEybTAgMC0zLjUtMy41bTMuNSAzLjUtMy41IDMuNSIvPgogICAgICA8cGF0aCBkPSJNMTEyIDExMWgtMTJtMCAwIDMuNS0zLjVtLTMuNSAzLjUgMy41IDMuNSIvPgogICAgPC9nPgogIDwvZz4KPC9zdmc+Cg=="
 
@@ -196,6 +201,23 @@ blocks:
   - opcode: linuxAllDistros
     blockType: reporter
     text: "all distros"
+  - opcode: setLinuxDistroUrlBlock
+    blockType: command
+    text: "set linux distro [NAME] url [URL]"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "arch"
+      URL:
+        type: string
+        defaultValue: ""
+  - opcode: linuxDistroUrl
+    blockType: reporter
+    text: "linux distro [NAME] url"
+    arguments:
+      NAME:
+        type: string
+        defaultValue: "alpine"
   - opcode: bootLinux
     blockType: command
     text: "boot linux vm memory [MEM] MB display [W] x [H] distro [DISTRO]"
@@ -358,6 +380,54 @@ blocks:
   - opcode: releaseLinuxInput
     blockType: command
     text: "release all linux input"
+  - "---"
+  - blockType: label
+    text: "Linux sound, microphone and camera"
+  - opcode: linuxSound
+    blockType: command
+    text: "turn linux sound [STATE]"
+    arguments:
+      STATE:
+        type: string
+        menu: onOff
+        defaultValue: "on"
+  - opcode: linuxSoundStateBlock
+    blockType: reporter
+    text: "linux sound state"
+  - opcode: linuxSoundResume
+    blockType: command
+    text: "resume linux sound"
+  - opcode: linuxMic
+    blockType: command
+    text: "turn linux microphone [STATE]"
+    arguments:
+      STATE:
+        type: string
+        menu: onOff
+        defaultValue: "on"
+  - opcode: linuxMicStateBlock
+    blockType: reporter
+    text: "linux microphone state"
+  - opcode: linuxMicRetry
+    blockType: command
+    text: "retry linux microphone"
+  - opcode: linuxCamera
+    blockType: command
+    text: "turn linux camera [STATE]"
+    arguments:
+      STATE:
+        type: string
+        menu: onOff
+        defaultValue: "on"
+  - opcode: linuxCameraStateBlock
+    blockType: reporter
+    text: "linux camera state"
+  - opcode: linuxCameraRetry
+    blockType: command
+    text: "retry linux camera"
+  - opcode: linuxMediaStatus
+    blockType: reporter
+    text: "linux media status"
   - "---"
   - blockType: label
     text: "Linux image and pixels"

@@ -9,6 +9,16 @@ export function setup() {
     "https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs";
   const FALLBACK_LINUX_URL =
     "https://unpkg.com/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs";
+  const DEFAULT_LINUX_DISTROS = {
+    alpine:
+      "https://github.com/pithings/unkernel/releases/download/v0.3.0-261211-8c60aa6/alpine.erofs",
+    arch: "https://github.com/swarooppatilx/unkernel/releases/download/v0.2.0-261128-5b180b1/arch.erofs",
+    debian:
+      "https://github.com/pithings/unkernel/releases/download/v0.3.0-261211-8c60aa6/debian.erofs",
+    "debian:docker":
+      "https://github.com/iddar/uncontainer/releases/download/image-debian-docker-v2/debian-docker.erofs",
+    ubuntu: "https://unoci.dev/v0/docker.io/library/ubuntu:26.04",
+  };
 
   const BTN_LEFT = 272;
   const BTN_RIGHT = 273;
@@ -59,8 +69,33 @@ export function setup() {
   let linuxConsoleRows = 24;
   let linuxStorageNotice = "";
   let linuxLastSnapshot = "";
+  let linuxSoundEnabled = false;
+  let linuxMicEnabled = false;
+  let linuxCameraEnabled = false;
+  let linuxAttachedSound = false;
+  let linuxAttachedMic = false;
+  let linuxAttachedCamera = false;
+  let linuxSoundState = "idle";
+  let linuxMicState = "idle";
+  let linuxCameraState = "idle";
+  let linuxAudioOut = null;
+  let linuxAudioIn = null;
+  let linuxCamera = null;
+  let linuxDistroUrls = { ...DEFAULT_LINUX_DISTROS };
 
   const errText = (err) => String(err && err.message ? err.message : err);
+
+  const parseLinuxOnOff = (value, fallback) => {
+    const text = Cast.toString(value).trim().toLowerCase();
+    if (!text) return fallback;
+    if (["on", "true", "1", "yes", "enable", "enabled"].includes(text)) {
+      return true;
+    }
+    if (["off", "false", "0", "no", "disable", "disabled"].includes(text)) {
+      return false;
+    }
+    throw new Error(`expected on or off, got "${value}"`);
+  };
 
   const clampInt = (value, min, max, fallback) => {
     const n = Math.round(Number(value));
@@ -577,6 +612,181 @@ export function setup() {
     return text.slice(0, 80);
   };
 
+  const linuxDistroNames = () => Object.keys(linuxDistroUrls).sort();
+
+  const resolveLinuxDistro = (value) => {
+    const text = Cast.toString(value).trim();
+    if (!text) return "";
+    if (/^https?:\/\//i.test(text) || text.startsWith("/")) {
+      return text;
+    }
+    const url = linuxDistroUrls[text.toLowerCase()];
+    if (!url) {
+      throw new Error(
+        `unknown linux distro "${text}" (known: ${linuxDistroNames().join(", ")})`,
+      );
+    }
+    return url;
+  };
+
+  const setLinuxDistroUrl = (nameArg, urlArg) => {
+    let name = Cast.toString(nameArg).trim().toLowerCase();
+    if (!name) throw new Error("linux distro name is empty");
+    name = name.replace(/[^a-z0-9_.:-]+/g, "_");
+    const url = Cast.toString(urlArg).trim();
+    if (!url) {
+      delete linuxDistroUrls[name];
+      return name;
+    }
+    if (!/^https?:\/\//i.test(url) && !url.startsWith("/")) {
+      throw new Error(`linux distro url must be http(s) or absolute: "${url}"`);
+    }
+    linuxDistroUrls[name] = url;
+    return name;
+  };
+
+  const ensureLinuxAudioOut = async () => {
+    if (linuxAudioOut && linuxAudioOut.state !== "closed") return linuxAudioOut;
+    const sdk = await loadLinuxSdk();
+    if (typeof sdk.createAudioOut !== "function") {
+      throw new Error("unkernel SDK has no createAudioOut export");
+    }
+    linuxAudioOut = sdk.createAudioOut({
+      onChange: (state) => {
+        linuxSoundState = state;
+      },
+    });
+    linuxSoundState = linuxAudioOut.state || "idle";
+    return linuxAudioOut;
+  };
+
+  const closeLinuxAudioOut = async () => {
+    const audio = linuxAudioOut;
+    linuxAudioOut = null;
+    linuxSoundState = "idle";
+    if (audio && typeof audio.close === "function") {
+      try {
+        await audio.close();
+      } catch {
+        // Ignore close errors.
+      }
+    }
+  };
+
+  const ensureLinuxAudioIn = async () => {
+    if (linuxAudioIn && linuxAudioIn.state !== "closed") return linuxAudioIn;
+    const sdk = await loadLinuxSdk();
+    if (typeof sdk.createAudioIn !== "function") {
+      throw new Error("unkernel SDK has no createAudioIn export");
+    }
+    linuxAudioIn = sdk.createAudioIn({
+      onChange: (state) => {
+        linuxMicState = state;
+      },
+    });
+    linuxMicState = linuxAudioIn.state || "idle";
+    return linuxAudioIn;
+  };
+
+  const closeLinuxAudioIn = async () => {
+    const audio = linuxAudioIn;
+    linuxAudioIn = null;
+    linuxMicState = "idle";
+    if (audio && typeof audio.close === "function") {
+      try {
+        await audio.close();
+      } catch {
+        // Ignore close errors.
+      }
+    }
+  };
+
+  const ensureLinuxCamera = async () => {
+    if (linuxCamera && linuxCamera.state !== "closed") return linuxCamera;
+    const sdk = await loadLinuxSdk();
+    if (typeof sdk.createCamera !== "function") {
+      throw new Error("unkernel SDK has no createCamera export");
+    }
+    linuxCamera = sdk.createCamera({
+      onChange: (state) => {
+        linuxCameraState = state;
+      },
+    });
+    linuxCameraState = linuxCamera.state || "idle";
+    return linuxCamera;
+  };
+
+  const closeLinuxCamera = async () => {
+    const camera = linuxCamera;
+    linuxCamera = null;
+    linuxCameraState = "idle";
+    if (camera && typeof camera.close === "function") {
+      try {
+        await camera.close();
+      } catch {
+        // Ignore close errors.
+      }
+    }
+  };
+
+  const applyLinuxSound = async (enabled) => {
+    linuxSoundEnabled = Boolean(enabled);
+    if (linuxSoundEnabled) {
+      await ensureLinuxAudioOut();
+    } else {
+      await closeLinuxAudioOut();
+    }
+  };
+
+  const applyLinuxMic = async (enabled) => {
+    linuxMicEnabled = Boolean(enabled);
+    if (linuxMicEnabled) {
+      await ensureLinuxAudioIn();
+    } else {
+      await closeLinuxAudioIn();
+    }
+  };
+
+  const applyLinuxCamera = async (enabled) => {
+    linuxCameraEnabled = Boolean(enabled);
+    if (linuxCameraEnabled) {
+      await ensureLinuxCamera();
+    } else {
+      await closeLinuxCamera();
+    }
+  };
+
+  const safeMediaStats = (source) => {
+    try {
+      return source && typeof source.stats === "function" ? source.stats() : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const getLinuxMediaStatus = () => ({
+    sound: {
+      enabled: linuxSoundEnabled,
+      attached: linuxAttachedSound,
+      state: linuxAudioOut ? linuxAudioOut.state : linuxSoundEnabled ? "idle" : "off",
+      playing: Boolean(linuxAudioOut && linuxAudioOut.playing),
+      muted: Boolean(linuxAudioOut && linuxAudioOut.muted),
+      stats: safeMediaStats(linuxAudioOut),
+    },
+    mic: {
+      enabled: linuxMicEnabled,
+      attached: linuxAttachedMic,
+      state: linuxAudioIn ? linuxAudioIn.state : linuxMicEnabled ? "idle" : "off",
+      stats: safeMediaStats(linuxAudioIn),
+    },
+    camera: {
+      enabled: linuxCameraEnabled,
+      attached: linuxAttachedCamera,
+      state: linuxCamera ? linuxCamera.state : linuxCameraEnabled ? "idle" : "off",
+      stats: safeMediaStats(linuxCamera),
+    },
+  });
+
   const getOpfsRootDir = async () => {
     if (
       typeof navigator === "undefined" ||
@@ -969,16 +1179,11 @@ export function setup() {
         }
       },
     };
-    const distroText = Cast.toString(distro).trim();
-    // Only http(s) URLs or absolute paths work as distro images on the web.
-    // Bare names such as "arch" resolve against the editor page and 404,
-    // so ignore them and boot the base BusyBox shell instead.
-    if (
-      distroText &&
-      (/^https?:\/\//i.test(distroText) || distroText.startsWith("/"))
-    ) {
-      options.distro = distroText;
-    }
+    const distroUrl = resolveLinuxDistro(distro);
+    if (distroUrl) options.distro = distroUrl;
+    if (linuxSoundEnabled) options.sound = await ensureLinuxAudioOut();
+    if (linuxMicEnabled) options.soundIn = await ensureLinuxAudioIn();
+    if (linuxCameraEnabled) options.camera = await ensureLinuxCamera();
     if (useOpfs) {
       options.worker = true;
       options.disks = [
@@ -1010,6 +1215,9 @@ export function setup() {
     linuxActiveDiskVersion = linuxDiskVersion || "v1";
     linuxUseWorker = useOpfs;
     linuxDistro = options.distro || "";
+    linuxAttachedSound = Boolean(options.sound);
+    linuxAttachedMic = Boolean(options.soundIn);
+    linuxAttachedCamera = Boolean(options.camera);
     linuxMemoryMiB = memoryMiB;
     linuxStorageNotice = opfsNotice;
     watchLinuxVmExit(vm);
@@ -1035,6 +1243,9 @@ export function setup() {
       diskName: linuxActiveDiskName,
       diskVersion: linuxActiveDiskVersion,
       distro: linuxDistro,
+      sound: linuxAttachedSound,
+      soundIn: linuxAttachedMic,
+      camera: linuxAttachedCamera,
       memoryMiB: linuxMemoryMiB,
       displayWidth: linuxDisplayWidth,
       displayHeight: linuxDisplayHeight,
@@ -1137,7 +1348,16 @@ export function setup() {
       },
       restore: snap,
     };
-    if (meta.distro) options.distro = meta.distro;
+    if (meta.distro) {
+      try {
+        options.distro = resolveLinuxDistro(meta.distro);
+      } catch {
+        options.distro = meta.distro;
+      }
+    }
+    if (meta.sound) options.sound = await ensureLinuxAudioOut();
+    if (meta.soundIn) options.soundIn = await ensureLinuxAudioIn();
+    if (meta.camera) options.camera = await ensureLinuxCamera();
     const diskBackend = meta.diskBackend === "opfs" ? "opfs" : "none";
     if (diskBackend === "opfs") {
       const blocker = typeof sdk.opfsBlocker === "function" ? sdk.opfsBlocker() : "unkernel SDK has no OPFS support";
@@ -1156,7 +1376,13 @@ export function setup() {
     } else if (meta.worker) {
       options.worker = true;
     }
-    linuxDistro = meta.distro || "";
+    linuxDistro = options.distro || "";
+    linuxSoundEnabled = Boolean(meta.sound);
+    linuxMicEnabled = Boolean(meta.soundIn);
+    linuxCameraEnabled = Boolean(meta.camera);
+    linuxAttachedSound = linuxSoundEnabled;
+    linuxAttachedMic = linuxMicEnabled;
+    linuxAttachedCamera = linuxCameraEnabled;
     linuxMemoryMiB = memoryMiB;
     const vm = await sdk.createKernel(options);
     linuxVm = vm;

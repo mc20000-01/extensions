@@ -4,7 +4,26 @@ export function setLinuxUrl(args) {
 }
 
 export function linuxAllDistros() {
-  return JSON.stringify(["alpine", "debian"]);
+  return JSON.stringify(linuxDistroNames());
+}
+
+export function setLinuxDistroUrlBlock(args) {
+  try {
+    setLinuxDistroUrl(args.NAME, args.URL);
+    linuxLastError = "";
+  } catch (err) {
+    linuxLastError = errText(err);
+  }
+}
+
+export function linuxDistroUrl(args) {
+  try {
+    linuxLastError = "";
+    return resolveLinuxDistro(args.NAME);
+  } catch (err) {
+    linuxLastError = errText(err);
+    return "";
+  }
 }
 
 export async function bootLinux(args) {
@@ -289,5 +308,107 @@ export function linuxResize(args) {
     linuxLastError = "";
   } catch (err) {
     linuxLastError = errText(err);
+  }
+}
+
+export async function linuxSound(args) {
+  try {
+    await applyLinuxSound(parseLinuxOnOff(args.STATE, true));
+    linuxLastError = "";
+  } catch (err) {
+    linuxLastError = errText(err);
+  }
+}
+
+export function linuxSoundStateBlock() {
+  try {
+    linuxLastError = "";
+    return getLinuxMediaStatus().sound.state;
+  } catch (err) {
+    linuxLastError = errText(err);
+    return "unavailable";
+  }
+}
+
+export async function linuxSoundResume() {
+  try {
+    if (!linuxAudioOut && !linuxSoundEnabled) {
+      throw new Error("linux sound is off");
+    }
+    const audio = await ensureLinuxAudioOut();
+    if (typeof audio.resume === "function") audio.resume();
+    linuxLastError = "";
+  } catch (err) {
+    linuxLastError = errText(err);
+  }
+}
+
+export async function linuxMic(args) {
+  try {
+    await applyLinuxMic(parseLinuxOnOff(args.STATE, true));
+    linuxLastError = "";
+  } catch (err) {
+    linuxLastError = errText(err);
+  }
+}
+
+export function linuxMicStateBlock() {
+  try {
+    linuxLastError = "";
+    return getLinuxMediaStatus().mic.state;
+  } catch (err) {
+    linuxLastError = errText(err);
+    return "unavailable";
+  }
+}
+
+export function linuxMicRetry() {
+  try {
+    if (linuxAudioIn && typeof linuxAudioIn.retry === "function") {
+      linuxAudioIn.retry();
+    }
+    linuxLastError = "";
+  } catch (err) {
+    linuxLastError = errText(err);
+  }
+}
+
+export async function linuxCamera(args) {
+  try {
+    await applyLinuxCamera(parseLinuxOnOff(args.STATE, true));
+    linuxLastError = "";
+  } catch (err) {
+    linuxLastError = errText(err);
+  }
+}
+
+export function linuxCameraStateBlock() {
+  try {
+    linuxLastError = "";
+    return getLinuxMediaStatus().camera.state;
+  } catch (err) {
+    linuxLastError = errText(err);
+    return "unavailable";
+  }
+}
+
+export function linuxCameraRetry() {
+  try {
+    if (linuxCamera && typeof linuxCamera.retry === "function") {
+      linuxCamera.retry();
+    }
+    linuxLastError = "";
+  } catch (err) {
+    linuxLastError = errText(err);
+  }
+}
+
+export function linuxMediaStatus() {
+  try {
+    linuxLastError = "";
+    return JSON.stringify(getLinuxMediaStatus());
+  } catch (err) {
+    linuxLastError = errText(err);
+    return JSON.stringify({ error: linuxLastError });
   }
 }
