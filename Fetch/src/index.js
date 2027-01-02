@@ -12,6 +12,7 @@ import {
   setReferrerPolicy,
   setRequestTimeout,
   setRequestRetries,
+  setResponseLimit,
 } from "./blocks/defaults.js";
 import {
   lastStatus,
@@ -59,6 +60,7 @@ export const blocks = {
   setReferrerPolicy,
   setRequestTimeout,
   setRequestRetries,
+  setResponseLimit,
   lastStatus,
   lastStatusText,
   lastOk,

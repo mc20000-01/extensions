@@ -29,12 +29,21 @@
 
   const safeBoolean = (value) => value === true;
 
-  const mediaMatches = (env, query) =>
-    safeCall(() => {
-      if (!env || typeof env.matchMedia !== "function") return false;
-      const list = env.matchMedia(query);
-      return safeBoolean(list && list.matches);
-    }, false);
+  const mediaLists = new WeakMap();
+  const mediaMatches = (env, query) => {
+    if (!env || typeof env.matchMedia !== "function") return false;
+    let lists = mediaLists.get(env);
+    if (!lists) {
+      lists = new Map();
+      mediaLists.set(env, lists);
+    }
+    let list = lists.get(query);
+    if (list === undefined) {
+      list = safeCall(() => env.matchMedia(query), null);
+      lists.set(query, list);
+    }
+    return safeBoolean(list && list.matches);
+  };
 
   Scratch.extensions.browserDataUtils = {
     DOWNLOADS_URL,

@@ -221,6 +221,16 @@ blocks:
         type: string
         menu: terminalModes
         defaultValue: "ansi"
+  - opcode: setTerminalMaxLines
+    blockType: command
+    text: "set terminal [ID] max lines [COUNT]"
+    arguments:
+      ID:
+        type: string
+        defaultValue: "console"
+      COUNT:
+        type: number
+        defaultValue: 500
   - opcode: setUITable
     blockType: command
     text: "set table [ID] rows [ROWS]"

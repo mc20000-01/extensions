@@ -185,13 +185,24 @@ export function setup() {
     },
   };
 
+  const isCompactFormat = (format) => format === "rgba-base64" || format === "rgba64";
+  const canvasContexts = new WeakMap();
+  const canvasContext = (canvas) => {
+    let ctx = canvasContexts.get(canvas);
+    if (ctx === undefined) {
+      ctx = canvas.getContext("2d");
+      canvasContexts.set(canvas, ctx);
+    }
+    return ctx;
+  };
+
   // Capture frame from canvas/renderer
   const captureCanvas = (format = "png", quality = 0.92) => {
     const canvas = vm.renderer?.canvas || document.querySelector("canvas");
     if (!canvas) return null;
 
     if (format === "json") {
-      const ctx = canvas.getContext("2d");
+      const ctx = canvasContext(canvas);
       const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
       return {
         width: canvas.width,
@@ -199,9 +210,53 @@ export function setup() {
         data: Array.from(data.data),
       };
     }
+    if (isCompactFormat(format)) {
+      const ctx = canvasContext(canvas);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return {
+        width: canvas.width,
+        height: canvas.height,
+        encoding: "base64",
+        format: "rgba",
+        data: bytesToBase64(data.data),
+      };
+    }
 
     const mime = format === "jpeg" ? "image/jpeg" : `image/${format}`;
     return canvas.toDataURL(mime, quality);
+  };
+
+  let fullscreenCanvas = null;
+  let fullscreenCtx = null;
+  const captureFullscreen = (format = "png", quality = 0.92) => {
+    if (typeof document === "undefined") return null;
+    if (!fullscreenCanvas) {
+      fullscreenCanvas = document.createElement("canvas");
+      fullscreenCtx = fullscreenCanvas.getContext("2d");
+    }
+    const width = Math.max(1, Number(window.innerWidth) || 1);
+    const height = Math.max(1, Number(window.innerHeight) || 1);
+    if (fullscreenCanvas.width !== width) fullscreenCanvas.width = width;
+    if (fullscreenCanvas.height !== height) fullscreenCanvas.height = height;
+    const ctx = fullscreenCtx;
+    if (!ctx) return null;
+    ctx.drawWindow?.(window, 0, 0, width, height, "rgba(0,0,0,0)") ||
+      ctx.drawImage(document.documentElement, 0, 0, width, height);
+    if (format === "json") {
+      const d = ctx.getImageData(0, 0, width, height);
+      return { width, height, data: Array.from(d.data) };
+    }
+    if (isCompactFormat(format)) {
+      const d = ctx.getImageData(0, 0, width, height);
+      return {
+        width,
+        height,
+        encoding: "base64",
+        format: "rgba",
+        data: bytesToBase64(d.data),
+      };
+    }
+    return fullscreenCanvas.toDataURL(`image/${format}`, quality);
   };
 
   const normalizeMod = (mod) => {
@@ -1482,6 +1537,7 @@ export function setup() {
     toReportValue,
     fractureReporters,
     captureCanvas,
+    captureFullscreen,
     recordedFrames: () => recordedFrames,
     setRecorder: (r) => {
       if (recorder && recorder !== r) clearInterval(recorder);

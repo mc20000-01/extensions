@@ -65,13 +65,14 @@ export function setup() {
     }
   };
 
-  const fillIdx = (i, sd) => {
+  const fillIdx = (i, sd, sampleDrawable) => {
     if (!sd) return;
     const cx = i % CW;
     const cy = (i / CW) | 0;
     point[0] = -W / 2 + cx * CELL + CELL / 2;
     point[1] = H / 2 - cy * CELL - CELL / 2;
-    sd.constructor.sampleColor4b(point, sd, tmp);
+    const sample = sampleDrawable || sd.constructor.sampleColor4b;
+    sample(point, sd, tmp);
     data[i * 3] = tmp[0];
     data[i * 3 + 1] = tmp[1];
     data[i * 3 + 2] = tmp[2];
@@ -84,6 +85,7 @@ export function setup() {
     const sd = stageDrawable();
     if (!sd) return;
     sd.updateCPURenderAttributes();
+    const sampleStage = sd.constructor.sampleColor4b;
     let n = 0;
     const over = () => (++n & 63) === 0 && performance.now() > deadline;
 
@@ -94,7 +96,7 @@ export function setup() {
           const i = cy * CW + cx;
           if (filled[i]) continue;
           missing = true;
-          fillIdx(i, sd);
+          fillIdx(i, sd, sampleStage);
           if (over()) return;
         }
       }
@@ -103,7 +105,7 @@ export function setup() {
     while (cursor < CW * CH) {
       const i = cursor++;
       if (filled[i]) continue;
-      fillIdx(i, sd);
+      fillIdx(i, sd, sampleStage);
       if (over()) return;
     }
   };

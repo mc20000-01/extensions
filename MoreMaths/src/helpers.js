@@ -559,9 +559,20 @@ export function sortedValuesCopy(values) {
 }
 
 export function sumOf(values) {
+  // Neumaier compensated summation keeps large offsets from hiding small terms.
   let total = 0;
-  for (const value of values) total += value;
-  return total;
+  let compensation = 0;
+  for (let i = 0; i < values.length; i++) {
+    const value = values[i];
+    const next = total + value;
+    if (Math.abs(total) >= Math.abs(value)) {
+      compensation += total - next + value;
+    } else {
+      compensation += value - next + total;
+    }
+    total = next;
+  }
+  return total + compensation;
 }
 
 export function meanOf(values) {
@@ -611,10 +622,18 @@ export function varianceOf(values, sample) {
   const n = values.length;
   if (n === 0) return 0;
   if (sample && n < 2) return 0;
-  const mean = this.meanOf(values);
-  let total = 0;
-  for (const value of values) total += (value - mean) * (value - mean);
-  return total / (sample ? n - 1 : n);
+  // Welford's online centered accumulation avoids cancellation when a large
+  // offset carries only a tiny variance.
+  let mean = 0;
+  let m2 = 0;
+  for (let i = 0; i < n; i++) {
+    const value = values[i];
+    const delta = value - mean;
+    mean += delta / (i + 1);
+    const delta2 = value - mean;
+    m2 += delta * delta2;
+  }
+  return m2 / (sample ? n - 1 : n);
 }
 
 export function standardDeviationOf(values, sample) {
@@ -654,25 +673,30 @@ export function weightedMeanOf(values, weights) {
 export function regressionOf(xs, ys) {
   const n = Math.min(xs.length, ys.length);
   if (n < 2) return { slope: 0, intercept: 0, r: 0, r2: 0 };
-  let sumX = 0;
-  let sumY = 0;
-  let sumXY = 0;
-  let sumXX = 0;
-  let sumYY = 0;
+  // Online centered covariance and sums of squares avoid the catastrophic
+  // cancellation of raw-moment formulas for large offsets.
+  let meanX = 0;
+  let meanY = 0;
+  let m2X = 0;
+  let m2Y = 0;
+  let m2XY = 0;
   for (let i = 0; i < n; i++) {
-    sumX += xs[i];
-    sumY += ys[i];
-    sumXY += xs[i] * ys[i];
-    sumXX += xs[i] * xs[i];
-    sumYY += ys[i] * ys[i];
+    const x = xs[i];
+    const y = ys[i];
+    const dx = x - meanX;
+    meanX += dx / (i + 1);
+    const dy = y - meanY;
+    meanY += dy / (i + 1);
+    m2X += dx * (x - meanX);
+    m2Y += dy * (y - meanY);
+    m2XY += dx * (y - meanY);
   }
-  const denominatorX = n * sumXX - sumX * sumX;
-  const denominatorY = n * sumYY - sumY * sumY;
-  const numerator = n * sumXY - sumX * sumY;
-  const slope = denominatorX === 0 ? 0 : numerator / denominatorX;
-  const intercept = (sumY - slope * sumX) / n;
-  const span = Math.sqrt(denominatorX * denominatorY);
-  const r = span === 0 ? 0 : numerator / span;
+  const slope = m2X === 0 ? 0 : m2XY / m2X;
+  const intercept = meanY - slope * meanX;
+  const span = Math.sqrt(m2X * m2Y);
+  let r = span === 0 ? 0 : m2XY / span;
+  if (r > 1) r = 1;
+  else if (r < -1) r = -1;
   return { slope: slope, intercept: intercept, r: r, r2: r * r };
 }
 
@@ -742,7 +766,7 @@ export function erfOf(value) {
       parameter += 1;
       term *= u / parameter;
       sum += term;
-      if (Math.abs(term) <= Math.abs(sum) * 1e-17) break;
+      if (Math.abs(term) <= Math.abs(sum) * 1e-15) break;
     }
     result = (sum * Math.exp(-u) * root) / SQRT_PI;
   } else {
@@ -761,25 +785,66 @@ export function erfOf(value) {
       d = 1 / d;
       const delta = d * c;
       h *= delta;
-      if (Math.abs(delta - 1) <= 1e-17) break;
+      if (Math.abs(delta - 1) <= 1e-15) break;
     }
     result = 1 - (Math.exp(-u) * h * root) / SQRT_PI;
   }
   return x < 0 ? -result : result;
 }
 
+export function erfcOf(value) {
+  const x = Scratch.Cast.toNumber(value);
+  if (Number.isNaN(x)) return NaN;
+  if (x === Infinity) return 0;
+  if (x === -Infinity) return 2;
+  if (x < 0) return 2 - this.erfcOf(-x);
+  if (x < 1.5) return 1 - this.erfOf(x);
+  // Direct continued fraction for Q(1/2, x^2) avoids the 1 - erf cancellation
+  // in the lower normal tail.
+  const u = x * x;
+  const root = Math.sqrt(u);
+  const half = 0.5;
+  const tiny = 1e-300;
+  let b = u + 1 - half;
+  let c = 1 / tiny;
+  let d = 1 / b;
+  let h = d;
+  for (let i = 1; i < 500; i++) {
+    const an = -i * (i - half);
+    b += 2;
+    d = an * d + b;
+    if (Math.abs(d) < tiny) d = tiny;
+    c = b + an / c;
+    if (Math.abs(c) < tiny) c = tiny;
+    d = 1 / d;
+    const delta = d * c;
+    h *= delta;
+    if (Math.abs(delta - 1) <= 1e-15) break;
+  }
+  return (Math.exp(-u) * h * root) / SQRT_PI;
+}
+
 export function normalCdfOf(value, mean, deviation) {
   const m = Scratch.Cast.toNumber(mean);
   const sd = Scratch.Cast.toNumber(deviation);
   const x = Scratch.Cast.toNumber(value);
-  if (!(sd > 0)) return 0;
-  return 0.5 * (1 + this.erfOf((x - m) / (sd * Math.SQRT2)));
+  if (!Number.isFinite(m) || !Number.isFinite(sd) || !(sd > 0)) return NaN;
+  if (Number.isNaN(x)) return NaN;
+  if (x === -Infinity) return 0;
+  if (x === Infinity) return 1;
+  const z = (x - m) / sd;
+  if (z < 0) return 0.5 * this.erfcOf(-z / Math.SQRT2);
+  return 1 - 0.5 * this.erfcOf(z / Math.SQRT2);
 }
 
 export function normalPdfOf(value, mean, deviation) {
   const m = Scratch.Cast.toNumber(mean);
   const sd = Scratch.Cast.toNumber(deviation);
-  const z = (Scratch.Cast.toNumber(value) - m) / sd;
+  const x = Scratch.Cast.toNumber(value);
+  if (!Number.isFinite(m) || !Number.isFinite(sd) || !(sd > 0)) return NaN;
+  if (Number.isNaN(x)) return NaN;
+  if (!Number.isFinite(x)) return 0;
+  const z = (x - m) / sd;
   return Math.exp(-0.5 * z * z) / (sd * Math.sqrt(2 * Math.PI));
 }
 
@@ -1019,7 +1084,7 @@ export function regularizedIncompleteGamma(value, shape) {
       offset += 1;
       term *= x / offset;
       sum += term;
-      if (Math.abs(term) < Math.abs(sum) * 1e-17) break;
+      if (Math.abs(term) < Math.abs(sum) * 1e-15) break;
     }
     return Math.min(
       1,
@@ -1041,7 +1106,7 @@ export function regularizedIncompleteGamma(value, shape) {
     d = 1 / d;
     const delta = d * c;
     h *= delta;
-    if (Math.abs(delta - 1) < 1e-17) break;
+    if (Math.abs(delta - 1) < 1e-15) break;
   }
   return Math.max(
     0,
@@ -1074,7 +1139,7 @@ export function betaContinuedFraction(a, b, x) {
     d = 1 / d;
     const delta = d * c;
     h *= delta;
-    if (Math.abs(delta - 1) < 1e-17) break;
+    if (Math.abs(delta - 1) < 1e-15) break;
   }
   return h;
 }
@@ -1103,14 +1168,18 @@ export function regularizedIncompleteBeta(value, a, b) {
 
 export function inverseRegularizedIncompleteBeta(probability, a, b) {
   const p = Scratch.Cast.toNumber(probability);
+  const alpha = Scratch.Cast.toNumber(a);
+  const beta = Scratch.Cast.toNumber(b);
+  if (!Number.isFinite(alpha) || !Number.isFinite(beta) || !(alpha > 0) || !(beta > 0))
+    return NaN;
   if (!Number.isFinite(p)) return NaN;
   if (p <= 0) return 0;
   if (p >= 1) return 1;
   let low = 0;
   let high = 1;
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 80; i++) {
     const middle = (low + high) / 2;
-    if (this.regularizedIncompleteBeta(middle, a, b) < p) low = middle;
+    if (this.regularizedIncompleteBeta(middle, alpha, beta) < p) low = middle;
     else high = middle;
   }
   return (low + high) / 2;
@@ -1118,15 +1187,18 @@ export function inverseRegularizedIncompleteBeta(probability, a, b) {
 
 export function inverseRegularizedIncompleteGamma(probability, shape) {
   const p = Scratch.Cast.toNumber(probability);
-  if (!Number.isFinite(p) || p <= 0) return 0;
+  const a = Scratch.Cast.toNumber(shape);
+  if (!Number.isFinite(a) || !(a > 0)) return NaN;
+  if (!Number.isFinite(p)) return NaN;
+  if (p <= 0) return 0;
   if (p >= 1) return Infinity;
   let low = 0;
-  let high = Math.max(2 * shape + 1, 4);
-  while (this.regularizedIncompleteGamma(high, shape) < p && high < 1e15)
+  let high = Math.max(2 * a + 1, 4);
+  while (this.regularizedIncompleteGamma(high, a) < p && high < 1e15)
     high *= 2;
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 100; i++) {
     const middle = (low + high) / 2;
-    if (this.regularizedIncompleteGamma(middle, shape) < p) low = middle;
+    if (this.regularizedIncompleteGamma(middle, a) < p) low = middle;
     else high = middle;
   }
   return (low + high) / 2;
@@ -1137,7 +1209,7 @@ export function normalQuantileOf(probability, mean, deviation) {
   const sd = Scratch.Cast.toNumber(deviation);
   const centre = Scratch.Cast.toNumber(mean);
   if (!Number.isFinite(p) || p <= 0 || p >= 1) return NaN;
-  if (!(sd > 0) || !Number.isFinite(centre)) return NaN;
+  if (!Number.isFinite(centre) || !Number.isFinite(sd) || !(sd > 0)) return NaN;
   return centre + sd * acklamQuantile(p);
 }
 
@@ -1145,7 +1217,10 @@ export function logNormalPdfOf(value, mean, deviation) {
   const x = Scratch.Cast.toNumber(value);
   const mu = Scratch.Cast.toNumber(mean);
   const sigma = Scratch.Cast.toNumber(deviation);
-  if (!(x > 0) || !(sigma > 0)) return 0;
+  if (!Number.isFinite(mu) || !Number.isFinite(sigma) || !(sigma > 0)) return NaN;
+  if (Number.isNaN(x)) return NaN;
+  if (!(x > 0)) return 0;
+  if (!Number.isFinite(x)) return 0;
   const z = (Math.log(x) - mu) / sigma;
   return Math.exp(-0.5 * z * z) / (x * sigma * Math.sqrt(2 * Math.PI));
 }
@@ -1154,16 +1229,17 @@ export function logNormalCdfOf(value, mean, deviation) {
   const x = Scratch.Cast.toNumber(value);
   const mu = Scratch.Cast.toNumber(mean);
   const sigma = Scratch.Cast.toNumber(deviation);
-  if (!(sigma > 0)) return NaN;
+  if (!Number.isFinite(mu) || !Number.isFinite(sigma) || !(sigma > 0)) return NaN;
+  if (Number.isNaN(x)) return NaN;
   if (x <= 0) return 0;
-  return 0.5 * (1 + this.erfOf((Math.log(x) - mu) / (sigma * Math.SQRT2)));
+  return this.normalCdfOf(Math.log(x), mu, sigma);
 }
 
 export function gammaPdfOf(value, shape, scale) {
   const x = Scratch.Cast.toNumber(value);
   const k = Scratch.Cast.toNumber(shape);
   const theta = Scratch.Cast.toNumber(scale);
-  if (!(x >= 0) || !(k > 0) || !(theta > 0)) return 0;
+  if (!(x >= 0) || !Number.isFinite(k) || !(k > 0) || !Number.isFinite(theta) || !(theta > 0)) return 0;
   if (x === 0) return k === 1 ? 1 / theta : k < 1 ? Infinity : 0;
   return Math.exp(
     (k - 1) * Math.log(x) -
@@ -1177,7 +1253,8 @@ export function gammaCdfOf(value, shape, scale) {
   const x = Scratch.Cast.toNumber(value);
   const k = Scratch.Cast.toNumber(shape);
   const theta = Scratch.Cast.toNumber(scale);
-  if (!(k > 0) || !(theta > 0)) return NaN;
+  if (!Number.isFinite(k) || !(k > 0) || !Number.isFinite(theta) || !(theta > 0)) return NaN;
+  if (Number.isNaN(x)) return NaN;
   if (x <= 0) return 0;
   return this.regularizedIncompleteGamma(x / theta, k);
 }
@@ -1185,7 +1262,7 @@ export function gammaCdfOf(value, shape, scale) {
 export function gammaQuantileOf(probability, shape, scale) {
   const p = Scratch.Cast.toNumber(probability);
   const theta = Scratch.Cast.toNumber(scale);
-  if (!(p >= 0 && p <= 1) || !(theta > 0)) return NaN;
+  if (!(p >= 0 && p <= 1) || !Number.isFinite(theta) || !(theta > 0)) return NaN;
   if (p === 0) return 0;
   if (p === 1) return Infinity;
   return this.inverseRegularizedIncompleteGamma(p, shape) * theta;
@@ -1195,7 +1272,7 @@ export function betaPdfOf(value, a, b) {
   const x = Scratch.Cast.toNumber(value);
   const alpha = Scratch.Cast.toNumber(a);
   const beta = Scratch.Cast.toNumber(b);
-  if (!(alpha > 0) || !(beta > 0)) return NaN;
+  if (!Number.isFinite(alpha) || !Number.isFinite(beta) || !(alpha > 0) || !(beta > 0)) return NaN;
   if (x < 0 || x > 1) return 0;
   if (x === 0) return alpha < 1 ? Infinity : alpha === 1 ? beta : 0;
   if (x === 1) return beta < 1 ? Infinity : beta === 1 ? alpha : 0;
@@ -1210,10 +1287,14 @@ export function betaPdfOf(value, a, b) {
 
 export function betaCdfOf(value, a, b) {
   const x = Scratch.Cast.toNumber(value);
+  const alpha = Scratch.Cast.toNumber(a);
+  const beta = Scratch.Cast.toNumber(b);
+  if (!Number.isFinite(alpha) || !Number.isFinite(beta) || !(alpha > 0) || !(beta > 0))
+    return NaN;
   if (!(x === x)) return NaN;
   if (x <= 0) return 0;
   if (x >= 1) return 1;
-  return this.regularizedIncompleteBeta(x, a, b);
+  return this.regularizedIncompleteBeta(x, alpha, beta);
 }
 
 export function betaQuantileOf(probability, a, b) {

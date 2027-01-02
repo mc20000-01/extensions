@@ -23,8 +23,12 @@ Sampling, Physics, Astronomy, Discrete Maths and Data & Fitting.
   CDF forms, plus samplers.
 
 Blocks that have no sensible answer return `NaN` or `Infinity` rather than
-guessing. `standard deviation of cauchy distribution` is always `Infinity`,
-because the Cauchy distribution has no standard deviation.
+guessing. Distribution helpers return `NaN` for a zero, negative, NaN or
+infinite standard deviation, and for invalid beta/gamma shape or scale
+parameters. `standard deviation of cauchy distribution` is always `Infinity`,
+because the Cauchy distribution has no standard deviation. Normal tails use a
+stable complementary-error-function path so very small lower-tail values do
+not cancel to zero.
 
     extend validate
     extend build

@@ -19,6 +19,7 @@ export function setup() {
     referrerPolicy: "strict-origin-when-cross-origin",
     timeout: 0,
     retries: 0,
+    maxResponseMB: 256,
   };
 
   const defaultHeaders = new Map();
@@ -186,6 +187,112 @@ export function setup() {
     return typeof current === "object" ? JSON.stringify(current) : current;
   };
 
+  const IDEMPOTENT_METHODS = new Set(["GET", "HEAD", "PUT", "DELETE", "OPTIONS", "TRACE"]);
+
+  const abortError = () => {
+    const error = new Error("request aborted");
+    error.name = "AbortError";
+    return error;
+  };
+
+  const watchAbort = (controller) => {
+    if (!controller || !controller.signal) return { promise: null, cleanup() {} };
+    let rejectAbort;
+    const promise = new Promise((_, reject) => {
+      rejectAbort = reject;
+    });
+    // Keep the rejection observed even if it wins before a race attaches.
+    promise.catch(() => {});
+    const signal = controller.signal;
+    const onAbort = () => rejectAbort(abortError());
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+    return {
+      promise,
+      cleanup() {
+        signal.removeEventListener("abort", onAbort);
+      },
+    };
+  };
+
+  const raceAbort = (promise, watcher) =>
+    watcher.promise ? Promise.race([promise, watcher.promise]) : promise;
+
+  const readBodyBuffer = async (response, watcher, limitBytes) => {
+    const headers = readResponseHeaders(response.headers);
+    const declared = Number(getHeader(headers, "content-length"));
+    if (Number.isFinite(declared) && declared > limitBytes) {
+      try {
+        if (response.body && typeof response.body.cancel === "function") {
+          await response.body.cancel();
+        }
+      } catch {
+        // ignore cancellation failures
+      }
+      const error = new Error(`response is larger than the ${limitBytes} byte limit`);
+      error._noRetry = true;
+      throw error;
+    }
+    const body = response.body;
+    if (body && typeof body.getReader === "function") {
+      const reader = body.getReader();
+      const chunks = [];
+      let total = 0;
+      try {
+        for (;;) {
+          const result = await raceAbort(reader.read(), watcher);
+          if (result.done) break;
+          const chunk = result.value;
+          if (!chunk || !chunk.byteLength) continue;
+          total += chunk.byteLength;
+          if (total > limitBytes) {
+            try {
+              await reader.cancel();
+            } catch {
+              // ignore cancellation failures
+            }
+            const error = new Error(
+              `response is larger than the ${limitBytes} byte limit`,
+            );
+            error._noRetry = true;
+            throw error;
+          }
+          chunks.push(chunk);
+        }
+      } catch (error) {
+        try {
+          await reader.cancel();
+        } catch {
+          // ignore cancellation failures
+        }
+        throw error;
+      }
+      if (chunks.length === 0) return new ArrayBuffer(0);
+      if (chunks.length === 1) {
+        const only = chunks[0];
+        if (only.byteOffset === 0 && only.byteLength === only.buffer.byteLength) {
+          return only.buffer;
+        }
+        return only.buffer.slice(only.byteOffset, only.byteOffset + only.byteLength);
+      }
+      const out = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        const view = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
+        out.set(view, offset);
+        offset += view.byteLength;
+      }
+      return out.buffer;
+    }
+    const buffer = await raceAbort(response.arrayBuffer(), watcher);
+    if (buffer && buffer.byteLength > limitBytes) {
+      const error = new Error(`response is larger than the ${limitBytes} byte limit`);
+      error._noRetry = true;
+      throw error;
+    }
+    return buffer;
+  };
+
   const formatResult = async (format, state) => {
     const kind = toText(format || "text").toLowerCase();
     if (kind === "none" || kind === "empty") return "";
@@ -272,6 +379,9 @@ export function setup() {
 
     const timeoutSeconds = Math.max(0, toNumber(defaults.timeout, 0));
     const retries = Math.max(0, Math.floor(toNumber(defaults.retries, 0)));
+    const limitMB = Math.max(0, toNumber(defaults.maxResponseMB, 256));
+    const limitBytes = limitMB > 0 ? limitMB * 1024 * 1024 : Infinity;
+    const canRetry = IDEMPOTENT_METHODS.has(chosenMethod);
     const started = performance.now();
     let attempt = 0;
 
@@ -280,17 +390,17 @@ export function setup() {
       if (controller) options.signal = controller.signal;
       const token = { controller, url: target };
       activeRequests.add(token);
+      const watcher = watchAbort(controller);
       let timer = null;
       if (controller && timeoutSeconds > 0) {
         timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
       }
 
       try {
-        const response = await fetchImpl(target, options);
-        if (timer) clearTimeout(timer);
-        activeRequests.delete(token);
-
-        const buffer = await response.arrayBuffer();
+        const response = await raceAbort(fetchImpl(target, options), watcher);
+        // Keep the timeout and active-request token until the body is fully
+        // consumed or cancelled, not just until headers arrive.
+        const buffer = await readBodyBuffer(response, watcher, limitBytes);
         const state = {
           status: response.status,
           statusText: response.statusText || "",
@@ -307,9 +417,6 @@ export function setup() {
         lastResponse = state;
         return await formatResult(format, state);
       } catch (error) {
-        if (timer) clearTimeout(timer);
-        activeRequests.delete(token);
-
         const aborted =
           error && (error.name === "AbortError" || toText(error).toLowerCase().includes("abort"));
         const message = aborted
@@ -318,7 +425,12 @@ export function setup() {
             : "aborted"
           : toText(error && error.message ? error.message : error);
 
-        if (attempt < retries && !aborted) {
+        if (
+          attempt < retries &&
+          !aborted &&
+          canRetry &&
+          !(error && error._noRetry)
+        ) {
           attempt += 1;
           await new Promise((resolve) => setTimeout(resolve, 120 * attempt));
           continue;
@@ -339,6 +451,10 @@ export function setup() {
           error: message,
         };
         return "";
+      } finally {
+        watcher.cleanup();
+        if (timer) clearTimeout(timer);
+        activeRequests.delete(token);
       }
     }
   };

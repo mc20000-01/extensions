@@ -11,8 +11,10 @@ Unsandboxed extension for VM introspection, frame capture, embedded TurboWarp, P
 - Access runtime properties dynamically
 
 ### Frame Capture
-- Capture current frame as PNG/JPEG/WebP/JSON
-- Multiple capture modes: canvas, renderer, fullscreen
+- Capture current frame as PNG/JPEG/WebP/JSON/`rgba-base64`
+- `json` returns `{width, height, data}` with RGBA bytes; `rgba-base64` returns
+  a smaller `{width, height, encoding:"base64", format:"rgba", data}` object
+- Multiple capture modes: canvas, renderer, fullscreen (reuses one canvas)
 - Frame recording at configurable FPS with max frame limit
 
 ### VM Inspection

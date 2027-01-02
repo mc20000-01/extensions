@@ -10,7 +10,7 @@ export function colorUnder(args, util) {
   const drawable = r._allDrawables[id];
   if (!drawable) return "";
   drawable.updateCPURenderAttributes();
-  const D = drawable.constructor;
+  const sampleColor = drawable.constructor.sampleColor4b;
   const stage = stageTarget();
   if (!stage) return "";
   const sid = stage.drawableID;
@@ -29,6 +29,7 @@ export function colorUnder(args, util) {
     1,
     Math.ceil(Math.sqrt((bounds.width * bounds.height) / SAMPLES)),
   );
+  const candidateCount = cands.length;
   let R = 0;
   let G = 0;
   let B = 0;
@@ -36,6 +37,7 @@ export function colorUnder(args, util) {
   let missed = false;
   let sdReady = false;
   let stageD = null;
+  let stageSample = null;
 
   for (let y = bounds.bottom; y <= bounds.top; y += step) {
     for (let x = bounds.left; x <= bounds.right; x += step) {
@@ -47,8 +49,8 @@ export function colorUnder(args, util) {
       let pg = 0;
       let pb = 0;
       let a = 1;
-      for (let k = 0; k < cands.length; k++) {
-        D.sampleColor4b(point, cands[k], tmp);
+      for (let k = 0; k < candidateCount; k++) {
+        sampleColor(point, cands[k], tmp);
         pr += tmp[0] * a;
         pg += tmp[1] * a;
         pb += tmp[2] * a;
@@ -63,10 +65,13 @@ export function colorUnder(args, util) {
           missed = true;
           if (!sdReady) {
             stageD = stageDrawable();
-            if (stageD) stageD.updateCPURenderAttributes();
+            if (stageD) {
+              stageD.updateCPURenderAttributes();
+              stageSample = stageD.constructor.sampleColor4b;
+            }
             sdReady = true;
           }
-          fillIdx(i, stageD);
+          fillIdx(i, stageD, stageSample);
         }
         pr += data[i * 3] * a;
         pg += data[i * 3 + 1] * a;

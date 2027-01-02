@@ -38,6 +38,9 @@ and `tree` can be replaced with `set [ID] options [OPTIONS]`, or the dedicated
 - `clear terminal [ID]` empties terminal scrollback.
 - `set terminal [ID] mode [MODE]` switches terminal rendering to `plain`,
   `ansi`, `ansi-caret`, `html`, or `color`.
+- `set terminal [ID] max lines [COUNT]` limits terminal retention (default
+  500 lines; `0` removes the limit). Older lines and their DOM nodes are
+  removed together, and appends batch scroll updates.
 - `move [ID] to [X] [Y] size [W] x [H]` repositions and resizes an element.
 - `set [ID] enabled [ENABLED]` disables controls and fades the element.
 - `show tooltip [TEXT] at [X] [Y] for [SECONDS] sec` places a temporary

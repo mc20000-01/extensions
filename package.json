@@ -18,6 +18,9 @@
     "test:moremaths:fuzz": "node MoreMaths/test/fuzz.mjs",
     "test:moremaths:timing": "node MoreMaths/test/timing.mjs",
     "test:moremaths:vm": "node MoreMaths/test/vm-load.mjs",
-    "test:moremaths:all": "extend build --config MoreMaths/extend.yaml && npm run test:moremaths && npm run test:moremaths:vm && npm run test:moremaths:fuzz && npm run test:moremaths:timing"
+    "test:moremaths:all": "extend build --config MoreMaths/extend.yaml && npm run test:moremaths && npm run test:moremaths:vm && npm run test:moremaths:fuzz && npm run test:moremaths:timing",
+    "test": "node tools/run-repo-tests.mjs",
+    "bench": "node --experimental-vm-modules --expose-gc tools/bench.mjs",
+    "bench:compare": "node --experimental-vm-modules tools/compare-bench.mjs"
   }
 }

@@ -120,8 +120,10 @@ devices when resumed.
 
 ### Images and pixels
 
-- `linux image out as [png/jpeg/webp/ppm/json]` returns a data URL for image
-  types, or JSON `{width, height, data}` for `json` (RGBA bytes)
+- `linux image out as [png/jpeg/webp/ppm/json/rgba-base64]` returns a data URL
+  for image types. `json` returns `{width, height, data}` with an RGBA byte
+  array (kept for compatibility). `rgba-base64` returns a smaller JSON object
+  `{width, height, encoding:"base64", format:"rgba", data}` for large frames.
 - `linux pixel color at x [x] y [y]` returns `#rrggbb`, or empty when the pixel
   is outside the frame
 - `linux frame width`, `linux frame height`, `linux frame info` (JSON)

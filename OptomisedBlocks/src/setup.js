@@ -134,11 +134,31 @@ export function setup() {
     return [fn, false];
   };
 
+  // Structure-preserving clone for plain block records. This avoids the
+  // stringify/parse round trip for every nested input, field and mutation.
+  const cloneDeep = (value) => {
+    if (Array.isArray(value)) {
+      const out = new Array(value.length);
+      for (let i = 0; i < value.length; i++) out[i] = cloneDeep(value[i]);
+      return out;
+    }
+    if (value && typeof value === "object") {
+      const out = {};
+      for (const key in value) {
+        if (Object.prototype.hasOwnProperty.call(value, key)) {
+          out[key] = cloneDeep(value[key]);
+        }
+      }
+      return out;
+    }
+    return value;
+  };
+
   // copy one block and everything nested in its inputs
   const collect = (src, id, out, followNext) => {
     const b = src.getBlock(id);
     if (!b || out[id]) return;
-    out[id] = JSON.parse(JSON.stringify(b));
+    out[id] = cloneDeep(b);
     for (const k in b.inputs) {
       const inp = b.inputs[k];
       if (inp.block) collect(src, inp.block, out, true);
@@ -177,7 +197,7 @@ export function setup() {
       const map = {};
       for (const old in snap.blocks) map[old] = nid();
       for (const old in snap.blocks) {
-        const b = JSON.parse(JSON.stringify(snap.blocks[old]));
+        const b = cloneDeep(snap.blocks[old]);
         b.id = map[old];
         b.parent = b.parent && map[b.parent] ? map[b.parent] : null;
         b.next = b.next && map[b.next] ? map[b.next] : null;

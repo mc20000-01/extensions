@@ -69,6 +69,8 @@ export function setup() {
   let linuxPointerY = 0;
   let linuxCanvas = null;
   let linuxCanvasCtx = null;
+  let linuxFrameImageData = null;
+  let linuxFramePixels = null;
   const textDecoder = new TextDecoder();
   const textEncoder = new TextEncoder();
   let linuxDiskName = "kwdata";
@@ -1489,8 +1491,8 @@ export function setup() {
       linuxCanvas = document.createElement("canvas");
       linuxCanvasCtx = linuxCanvas.getContext("2d");
     }
-    linuxCanvas.width = frame.width;
-    linuxCanvas.height = frame.height;
+    if (linuxCanvas.width !== frame.width) linuxCanvas.width = frame.width;
+    if (linuxCanvas.height !== frame.height) linuxCanvas.height = frame.height;
     const ctx = linuxCanvasCtx;
     if (!ctx) throw new Error("2d canvas context is not available");
     let pixels;
@@ -1505,7 +1507,16 @@ export function setup() {
     } else {
       pixels = new Uint8ClampedArray(frame.data);
     }
-    ctx.putImageData(new ImageData(pixels, frame.width, frame.height), 0, 0);
+    if (
+      !linuxFrameImageData ||
+      linuxFramePixels !== pixels ||
+      linuxFrameImageData.width !== frame.width ||
+      linuxFrameImageData.height !== frame.height
+    ) {
+      linuxFrameImageData = new ImageData(pixels, frame.width, frame.height);
+      linuxFramePixels = pixels;
+    }
+    ctx.putImageData(linuxFrameImageData, 0, 0);
     return linuxCanvas;
   };
 
@@ -1533,15 +1544,43 @@ export function setup() {
     return out;
   };
 
+  const frameToJson = (frame) => {
+    const data = frame.data;
+    let out = `{"width":${frame.width},"height":${frame.height},"data":[`;
+    const batchSize = 8192;
+    for (let i = 0; i < data.length; i += batchSize) {
+      const end = Math.min(i + batchSize, data.length);
+      const part = new Array(end - i);
+      for (let j = i; j < end; j++) part[j - i] = data[j];
+      out += (i === 0 ? "" : ",") + part.join(",");
+    }
+    return out + "]}";
+  };
+
   const getLinuxImage = (type) => {
     const frame = getLinuxFrame();
     if (!frame) return "";
     const kind = Cast.toString(type).trim().toLowerCase();
     if (kind === "json" || kind === "rgba") {
+      return frameToJson(frame);
+    }
+    if (kind === "rgba-base64" || kind === "rgba64" || kind === "base64") {
+      const bytes =
+        frame.data instanceof Uint8ClampedArray
+          ? frame.data
+          : ArrayBuffer.isView(frame.data)
+            ? new Uint8ClampedArray(
+                frame.data.buffer,
+                frame.data.byteOffset,
+                frame.data.byteLength,
+              )
+            : new Uint8ClampedArray(frame.data);
       return JSON.stringify({
         width: frame.width,
         height: frame.height,
-        data: Array.from(frame.data),
+        encoding: "base64",
+        format: "rgba",
+        data: bytesToBase64(bytes),
       });
     }
     if (kind === "ppm") {

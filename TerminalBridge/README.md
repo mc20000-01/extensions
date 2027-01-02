@@ -83,6 +83,11 @@ extension's palette with the **download bridge server** and
 - `set bridge password to [PASSWORD]` authenticates the extension to the bridge.
 - `clear terminal output` forgets the last result.
 
+The server bounds its internal output queue to `TERM_BRIDGE_MAX_QUEUE_LINES`
+lines (default `4096`). When a timed-out command leaves output unconsumed, the
+queue applies backpressure to the shell writer without dropping lines or
+changing stream order.
+
 ## Development
 
 Build it with:

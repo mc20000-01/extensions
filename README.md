@@ -38,6 +38,21 @@ Combine actions and pass `--token TOKEN` when you do not want to use the saved
 
 Every extension also builds on its own with `extend build` inside its folder.
 
+## Tests and benchmarks
+
+Requires Node.js 22 or newer and Python 3 for the TerminalBridge server test.
+
+```sh
+npm test                 # build every extension, then run MoreMaths + extension tests
+npm run bench            # standalone benchmarks for all 16 extensions
+npm run --silent bench -- --json  # machine-readable benchmark output
+npm run bench:compare -- --baseline .bench-baseline
+```
+
+`npm run bench:compare` needs a built baseline worktree; see
+[PERFORMANCE.md](PERFORMANCE.md) for setup, representative before/after
+results, accuracy snapshots, known tradeoffs and what was not measured.
+
 ## Site
 
 `index.html` is the dark landing page served by GitHub Pages at

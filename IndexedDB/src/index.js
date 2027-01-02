@@ -49,8 +49,12 @@ import {
 import {
   searchStore,
   searchEntries,
+  searchStoreLimit,
+  searchEntriesLimit,
   searchField,
   searchFieldEntries,
+  searchFieldLimit,
+  searchFieldEntriesLimit,
 } from "./blocks/search.js";
 import {
   openCursor,
@@ -113,8 +117,12 @@ export const blocks = {
   getRecordsByIndexRange,
   searchStore,
   searchEntries,
+  searchStoreLimit,
+  searchEntriesLimit,
   searchField,
   searchFieldEntries,
+  searchFieldLimit,
+  searchFieldEntriesLimit,
   openCursor,
   cursorNext,
   cursorDelete,

@@ -312,40 +312,98 @@ export function setup() {
     }
   };
 
-  window.addEventListener("resize", () => syncStage());
-  syncStage(true);
-
-  let followActive = false;
-  let hasVisual = false;
   let canvasDrawn = false;
-  const followStage = () => {
-    followActive = false;
-    if (!hasVisual) return;
-    try {
-      syncStage();
-    } catch {
-      // Ignore layout read errors while the editor is rebuilding the stage.
+  let followPending = false;
+  let observedCanvas = null;
+  let resizeObserver = null;
+  let mutationObserver = null;
+  const stageCanvasSource = () => {
+    let source = vm.renderer?.canvas || null;
+    if (!source) {
+      const canvases = doc.querySelectorAll("canvas");
+      for (let i = 0; i < canvases.length; i++) {
+        const candidate = canvases[i];
+        if (!overlay.contains(candidate)) {
+          source = candidate;
+          break;
+        }
+      }
     }
-    if (hasVisual && typeof requestAnimationFrame === "function") {
-      followActive = true;
-      requestAnimationFrame(followStage);
+    return source;
+  };
+  const scheduleFollow = () => {
+    if (followPending) return;
+    if (!(elements.size > 0 || canvasDrawn)) return;
+    followPending = true;
+    const run = () => {
+      followPending = false;
+      if (!(elements.size > 0 || canvasDrawn)) return;
+      try {
+        syncStage();
+      } catch {
+        // Ignore layout read errors while the editor is rebuilding the stage.
+      }
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+    else setTimeout(run, 16);
+  };
+  const attachStageObservers = () => {
+    const source = stageCanvasSource();
+    if (!source || source === observedCanvas) return;
+    if (resizeObserver) {
+      try {
+        resizeObserver.disconnect();
+      } catch {
+        // ignore observer errors
+      }
+    }
+    if (mutationObserver) {
+      try {
+        mutationObserver.disconnect();
+      } catch {
+        // ignore observer errors
+      }
+    }
+    observedCanvas = source;
+    if (typeof ResizeObserver === "function") {
+      resizeObserver = new ResizeObserver(scheduleFollow);
+      resizeObserver.observe(source);
+    }
+    if (typeof MutationObserver === "function") {
+      mutationObserver = new MutationObserver(scheduleFollow);
+      let node = source.parentElement;
+      for (let depth = 0; node && depth < 8; node = node.parentElement, depth++) {
+        mutationObserver.observe(node, {
+          attributes: true,
+          attributeFilter: ["style", "class"],
+        });
+      }
     }
   };
   const updateFollow = () => {
-    hasVisual = elements.size > 0 || canvasDrawn;
-    if (
-      hasVisual &&
-      !followActive &&
-      typeof requestAnimationFrame === "function"
-    ) {
-      followActive = true;
-      requestAnimationFrame(followStage);
-    }
+    if (elements.size > 0 || canvasDrawn) attachStageObservers();
   };
   const markCanvasCleared = () => {
     canvasDrawn = false;
     updateFollow();
   };
+
+  window.addEventListener("resize", scheduleFollow);
+  window.addEventListener("scroll", scheduleFollow, true);
+  document.addEventListener("scroll", scheduleFollow, true);
+  try {
+    if (typeof rt.on === "function") rt.on("STAGE_SIZE_CHANGED", scheduleFollow);
+  } catch {
+    // Older editors do not emit stage size events.
+  }
+  if (
+    typeof ResizeObserver !== "function" &&
+    typeof MutationObserver !== "function" &&
+    typeof setInterval === "function"
+  ) {
+    setInterval(scheduleFollow, 250);
+  }
+  syncStage(true);
 
   const makeElement = (type, id, x, y, width, height, text, color) => {
     syncStage();
@@ -729,8 +787,9 @@ export function setup() {
     }
     if (t === "terminal") {
       if (!values.has(`${key}.__mode`)) values.set(`${key}.__mode`, "plain");
+      item.maxLines = DEFAULT_TERMINAL_MAX_LINES;
       if (label) renderTerminalText(item, label, false);
-      terminalLog.scrollTop = terminalLog.scrollHeight;
+      scheduleTerminalScroll(item);
     }
     if (!values.has(key)) {
       if (t === "slider") values.set(key, Number(label) || 0);
@@ -1186,6 +1245,45 @@ export function setup() {
     target.appendChild(frag);
   };
 
+  const DEFAULT_TERMINAL_MAX_LINES = 500;
+  const terminalScrollQueue = new Set();
+  let terminalScrollPending = false;
+  const flushTerminalScroll = () => {
+    terminalScrollPending = false;
+    for (const queued of terminalScrollQueue) {
+      if (queued.log) queued.log.scrollTop = queued.log.scrollHeight;
+    }
+    terminalScrollQueue.clear();
+  };
+  const scheduleTerminalScroll = (item) => {
+    terminalScrollQueue.add(item);
+    if (terminalScrollPending) return;
+    terminalScrollPending = true;
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(flushTerminalScroll);
+    } else {
+      Promise.resolve().then(flushTerminalScroll);
+    }
+  };
+  const terminalLineLimit = (item) => {
+    const configured = Math.trunc(Number(item.maxLines));
+    return Number.isFinite(configured) && configured > 0
+      ? configured
+      : DEFAULT_TERMINAL_MAX_LINES;
+  };
+  const trimTerminal = (item) => {
+    if (!Array.isArray(item.lines)) return;
+    const limit = terminalLineLimit(item);
+    const removeCount = item.lines.length - limit;
+    if (removeCount <= 0) return;
+    item.lines.splice(0, removeCount);
+    if (!item.log) return;
+    for (let i = 0; i < removeCount; i++) {
+      const first = item.log.firstChild;
+      if (!first) break;
+      item.log.removeChild(first);
+    }
+  };
   const renderTerminalText = (item, text, append = false) => {
     if (!item.log) return;
     const value = String(text ?? "");
@@ -1203,7 +1301,8 @@ export function setup() {
     else if (mode === "color") appendColorMarkup(line, value);
     else line.textContent = value;
     item.log.appendChild(line);
-    item.log.scrollTop = item.log.scrollHeight;
+    trimTerminal(item);
+    scheduleTerminalScroll(item);
   };
 
   const terminalAppend = (item, text) => {
@@ -1227,8 +1326,19 @@ export function setup() {
     if (item.log) {
       const lines = Array.isArray(item.lines) ? item.lines.slice() : [];
       item.log.innerHTML = "";
+      item.lines = [];
       for (const line of lines) renderTerminalText(item, line, true);
     }
+  };
+
+  const setTerminalMaxLinesById = (id, count) => {
+    const item = elements.get(String(id));
+    if (!item || item.type !== "terminal") return;
+    const next = Math.trunc(Number(count));
+    if (!Number.isFinite(next) || next < 1) return;
+    item.maxLines = next;
+    trimTerminal(item);
+    scheduleTerminalScroll(item);
   };
 
   const setElementText = (id, text) => {

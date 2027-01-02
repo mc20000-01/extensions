@@ -24,6 +24,7 @@ extension:
         - "webp"
         - "ppm"
         - "json"
+        - "rgba-base64"
     mouseActions:
       acceptReporters: true
       items:

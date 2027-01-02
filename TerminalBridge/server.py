@@ -26,6 +26,7 @@ SCHEME = "http"
 HOST = os.environ.get("TERM_BRIDGE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("TERM_BRIDGE_PORT", "3050"))
 MAX_OUTPUT = int(os.environ.get("TERM_BRIDGE_MAX_OUTPUT", "1000000"))
+MAX_QUEUE_LINES = max(1, int(os.environ.get("TERM_BRIDGE_MAX_QUEUE_LINES", "4096")))
 WAIT_TIMEOUT = float(os.environ.get("TERM_BRIDGE_TIMEOUT", "35"))
 
 AUTH_HEADER = "X-Bridge-Password"
@@ -593,7 +594,9 @@ shell = subprocess.Popen(
     universal_newlines=True,
 )
 
-output_queue = queue.Queue()
+# Bounded queue applies backpressure when a timed-out command leaves output
+# unconsumed, without dropping lines or changing stream order.
+output_queue = queue.Queue(maxsize=MAX_QUEUE_LINES)
 shell_lock = threading.Lock()
 shell_alive = True
 

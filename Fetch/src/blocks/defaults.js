@@ -54,3 +54,8 @@ export function setRequestTimeout(args) {
 export function setRequestRetries(args) {
   defaults.retries = Math.max(0, Math.floor(Number(args.COUNT) || 0));
 }
+
+export function setResponseLimit(args) {
+  const mb = Number(args.MEGABYTES);
+  defaults.maxResponseMB = Number.isFinite(mb) && mb >= 0 ? mb : 256;
+}

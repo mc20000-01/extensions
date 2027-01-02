@@ -37,6 +37,17 @@ until removed. Per-request headers are merged over the defaults.
 - redirect: `follow`, `error`, `manual`
 - referrer policy: the standard browser values
 - timeout in seconds and retry count
+- `set maximum response size [MEGABYTES] MB (0 unlimited)` limits response
+  bodies (default 256 MB)
+
+## Limits and retries
+
+Timeouts and `abort requests` apply until the response body has been fully
+consumed or cancelled, not only until headers arrive. A body that exceeds the
+response size limit is cancelled and the request fails with the size error; it
+is never silently truncated. Retries run only for idempotent methods (`GET`,
+`HEAD`, `PUT`, `DELETE`, `OPTIONS`, `TRACE`), never for `POST` or `PATCH`, and
+aborted or oversized responses are not retried.
 
 ## Last response
 

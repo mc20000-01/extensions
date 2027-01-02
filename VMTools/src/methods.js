@@ -47,6 +47,7 @@ export function exportFormats() {
     "jpeg",
     "webp",
     "json",
+    "rgba-base64",
   ];
 }
 

@@ -28,10 +28,16 @@ export const setup = [
 
     const runtime = () => Scratch.vm && Scratch.vm.runtime;
 
-    const fireHat = (name) => {
+    const HAT_IDS = {
+      pointer: extensionId + "_whenPointer",
+      down: extensionId + "_whenDown",
+      up: extensionId + "_whenUp",
+      move: extensionId + "_whenMove",
+    };
+    const fireHat = (id) => {
       const vmRuntime = runtime();
       if (!vmRuntime || typeof vmRuntime.startHats !== "function") return;
-      vmRuntime.startHats(extensionId + "_" + name);
+      vmRuntime.startHats(id);
     };
 
     const stageSize = () => {
@@ -100,16 +106,16 @@ export const setup = [
 
       if (record.seq <= replayUntil) return;
 
-      fireHat("whenPointer");
+      fireHat(HAT_IDS.pointer);
       if (record.kind === "down") {
-        fireHat("whenDown");
+        fireHat(HAT_IDS.down);
       } else if (record.kind === "up") {
-        fireHat("whenUp");
+        fireHat(HAT_IDS.up);
       } else if (record.kind === "move") {
-        fireHat("whenMove");
+        fireHat(HAT_IDS.move);
       } else if (record.kind === "tap") {
-        fireHat("whenDown");
-        fireHat("whenUp");
+        fireHat(HAT_IDS.down);
+        fireHat(HAT_IDS.up);
       }
     };
 

@@ -501,6 +501,43 @@ export function setup() {
     });
   };
 
+  const idbSearchLimit = (value) => {
+    if (value === undefined || value === null || value === "") return 0;
+    const number = Math.floor(Number(value));
+    return Number.isFinite(number) && number > 0 ? number : 0;
+  };
+
+  const idbCollectMatches = (source, query, accept, entriesOnly, limit = 0) =>
+    new Promise((resolve, reject) => {
+      const out = [];
+      let request;
+      try {
+        request = source.openCursor(query === undefined ? null : query);
+      } catch (err) {
+        reject(err);
+        return;
+      }
+      request.onerror = () => reject(request.error || new Error("cursor request failed"));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) {
+          resolve(out);
+          return;
+        }
+        const entry = { key: cursor.primaryKey, value: cursor.value };
+        if (accept(entry)) out.push(entriesOnly ? entry : entry.value);
+        if (limit > 0 && out.length >= limit) {
+          resolve(out);
+          return;
+        }
+        try {
+          cursor.continue();
+        } catch (err) {
+          reject(err);
+        }
+      };
+    });
+
   const idbCollectEntries = (source) =>
     new Promise((resolve, reject) => {
       const out = [];
@@ -824,17 +861,72 @@ export function setup() {
       idbValueText(fieldValue).toLowerCase().includes(needle);
   };
 
-  const idbSearch = async (storeArg, textArg, entriesOnly) => {
-    const entries = await idbQueryEntries(storeArg);
+  const idbKeyPathParts = (keyPath) => {
+    if (Array.isArray(keyPath)) return keyPath.map((part) => String(part));
+    if (typeof keyPath === "string" && keyPath) return idbParseFieldPath(keyPath);
+    return null;
+  };
+
+  const idbSamePath = (left, right) => {
+    if (!left || !right || left.length !== right.length) return false;
+    for (let i = 0; i < left.length; i++) {
+      if (left[i] !== right[i]) return false;
+    }
+    return true;
+  };
+
+  const idbIndexedSource = (store, parts) => {
+    if (!parts || !parts.length) return null;
+    if (idbSamePath(idbKeyPathParts(store.keyPath), parts)) {
+      return { source: store, storeKey: true };
+    }
+    const names = Array.from(store.indexNames || []);
+    for (const name of names) {
+      const index = store.index(name);
+      if (index.multiEntry) continue;
+      if (idbSamePath(idbKeyPathParts(index.keyPath), parts)) {
+        return { source: index, storeKey: false };
+      }
+    }
+    return null;
+  };
+
+  const idbPrimaryKeyToken = (key) => {
+    if (key === null || typeof key !== "object") return typeof key + ":" + String(key);
+    try {
+      return "object:" + JSON.stringify(key);
+    } catch {
+      return "object:" + String(key);
+    }
+  };
+
+  const idbSortByPrimaryKey = (entries) => {
+    entries.sort((left, right) => idbCompareKeys(left.key, right.key));
+    return entries;
+  };
+
+  const idbSearch = async (storeArg, textArg, entriesOnly, limitArg) => {
+    const database = idbRequire();
+    const storeName = idbStoreRequired(database, storeArg);
     const needle = String(textArg ?? "").trim().toLowerCase();
-    const matches = entries.filter(({ key, value }) => {
-      if (!needle) return true;
-      return (
-        idbValueText(value).toLowerCase().includes(needle) ||
-        idbValueText(key).toLowerCase().includes(needle)
+    const limit = idbSearchLimit(limitArg);
+    const matches = await idbTx(storeName, "readonly", async (tx) => {
+      const store = tx.objectStore(storeName);
+      return idbCollectMatches(
+        store,
+        undefined,
+        ({ key, value }) => {
+          if (!needle) return true;
+          return (
+            idbValueText(value).toLowerCase().includes(needle) ||
+            idbValueText(key).toLowerCase().includes(needle)
+          );
+        },
+        entriesOnly,
+        limit,
       );
     });
-    return idbFormatJSON(entriesOnly ? matches : matches.map((entry) => entry.value));
+    return idbFormatJSON(matches);
   };
 
   const idbSearchField = async (
@@ -843,14 +935,85 @@ export function setup() {
     matchArg,
     valueArg,
     entriesOnly,
+    limitArg,
   ) => {
-    const entries = await idbQueryEntries(storeArg);
+    const database = idbRequire();
+    const storeName = idbStoreRequired(database, storeArg);
     const parts = idbParseFieldPath(fieldArg);
     const matchesField = idbPrepareFieldMatcher(matchArg, valueArg);
-    const matches = entries.filter(({ value }) =>
-      matchesField(idbGetFieldParts(value, parts)),
-    );
-    return idbFormatJSON(entriesOnly ? matches : matches.map((entry) => entry.value));
+    const limit = idbSearchLimit(limitArg);
+    const match = String(matchArg ?? "contains")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]+/g, "");
+    const rawValue = String(valueArg ?? "");
+    const target = idbParseValue(rawValue);
+    const wanted = rawValue.trim();
+    const matches = await idbTx(storeName, "readonly", async (tx) => {
+      const store = tx.objectStore(storeName);
+      const indexed = idbIndexedSource(store, parts);
+      if (indexed) {
+        if (
+          match === "equals" &&
+          rawValue !== "" &&
+          (typeof target === "string" ||
+            (typeof target === "number" && Number.isFinite(target)))
+        ) {
+          const keys = [target];
+          if (rawValue !== target) keys.push(rawValue);
+          const seenKeys = new Set();
+          const seenPrimary = new Set();
+          const found = [];
+          for (const key of keys) {
+            const token = idbPrimaryKeyToken(key);
+            if (seenKeys.has(token)) continue;
+            seenKeys.add(token);
+            const batch = await idbCollectMatches(
+              indexed.source,
+              key,
+              ({ value }) => matchesField(idbGetFieldParts(value, parts)),
+              true,
+            );
+            for (const entry of batch) {
+              const primary = idbPrimaryKeyToken(entry.key);
+              if (seenPrimary.has(primary)) continue;
+              seenPrimary.add(primary);
+              found.push(entry);
+            }
+          }
+          idbSortByPrimaryKey(found);
+          const sliced = limit > 0 ? found.slice(0, limit) : found;
+          return entriesOnly ? sliced : sliced.map((entry) => entry.value);
+        }
+        if (
+          (match === "greaterthan" || match === "gt") &&
+          wanted !== "" &&
+          (typeof target === "number" || !Number.isNaN(Number(rawValue))) &&
+          Number.isFinite(Number(target)) &&
+          IDB_KEY_RANGE &&
+          typeof IDB_KEY_RANGE.lowerBound === "function"
+        ) {
+          const range = IDB_KEY_RANGE.lowerBound(Number(target), true);
+          const found = await idbCollectMatches(
+            indexed.source,
+            range,
+            ({ value }) => matchesField(idbGetFieldParts(value, parts)),
+            true,
+          );
+          idbSortByPrimaryKey(found);
+          const sliced = limit > 0 ? found.slice(0, limit) : found;
+          return entriesOnly ? sliced : sliced.map((entry) => entry.value);
+        }
+      }
+      return idbCollectMatches(
+        store,
+        undefined,
+        ({ value }) => matchesField(idbGetFieldParts(value, parts)),
+        entriesOnly,
+        limit,
+      );
+    });
+    return idbFormatJSON(matches);
   };
 
   const idbOpenCursor = async (

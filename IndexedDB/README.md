@@ -72,6 +72,18 @@ number, for example `"42"`. Keys can be strings, numbers or JSON arrays.
 Bounds are `closed`, `open`, `lowerOpen` or `upperOpen`. Leave a bound key
 empty for an open end.
 
+Field searches use a matching single-entry IndexedDB index (or key path) for
+`equals` and finite numeric `greater-than`, and a store cursor otherwise.
+Results keep primary-key order; output values and error behavior are unchanged.
+
+Optional limited reporters return at most `LIMIT` matches with the same JSON
+output and primary-key order. `0` or an invalid limit returns all matches:
+`search store [STORE] for [TEXT] limit [LIMIT]`,
+`search entries in store [STORE] for [TEXT] limit [LIMIT]`,
+`search store [STORE] field [FIELD] [MATCH] value [VALUE] limit [LIMIT]`, and
+`search entries in store [STORE] field [FIELD] [MATCH] value [VALUE] limit [LIMIT]`.
+Store cursor scans stop early after `LIMIT` matches.
+
 ## Cursor
 
 - `open cursor in store [STORE] direction [DIRECTION] from key [LOW] to key [HIGH] bounds [BOUNDS]`

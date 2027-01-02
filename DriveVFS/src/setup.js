@@ -13,6 +13,7 @@ export function setup() {
   const prefixes = new Set(["!", "@", "~", "$", "&"]);
   const lockMarker = "drivevfs-lock-check-v1";
   const nodes = new Map();
+  const childrenByParent = new Map(); // parent path -> Set of direct child paths
   const auth = new Map();
   let keyCache = new WeakMap();
   let storageMode = "memory";
@@ -204,6 +205,26 @@ export function setup() {
     ...extra,
   });
 
+  const addNode = (path, node) => {
+    nodes.set(path, node);
+    const parent = parentPath(path);
+    let children = childrenByParent.get(parent);
+    if (!children) {
+      children = new Set();
+      childrenByParent.set(parent, children);
+    }
+    children.add(path);
+  };
+
+  const removePath = (path) => {
+    if (!nodes.delete(path)) return;
+    const parent = parentPath(path);
+    const children = childrenByParent.get(parent);
+    if (!children) return;
+    children.delete(path);
+    if (children.size === 0) childrenByParent.delete(parent);
+  };
+
   const ensureNode = (path, type, extra = {}) => {
     const existing = nodes.get(path);
     if (existing) return existing;
@@ -211,10 +232,12 @@ export function setup() {
     let current = path[0];
     for (let i = 0; i < parts.length - 1; i += 1) {
       current += "/" + parts[i];
-      if (!nodes.has(current)) nodes.set(current, createNode(current, "folder"));
+      if (!nodes.has(current)) {
+        addNode(current, createNode(current, "folder"));
+      }
     }
     const node = createNode(path, type, extra);
-    nodes.set(path, node);
+    addNode(path, node);
     return node;
   };
 
@@ -261,23 +284,27 @@ export function setup() {
 
   const listChildren = async (path, displayPath = path) => {
     const result = [];
-    for (const node of nodes.values()) {
-      if (parentPath(node.path) !== path) continue;
-      const found = findLock(node);
-      const key = found ? unlockKey(found.lock) : null;
-      if (found && found.lock.mode === "full" && !key) continue;
-      const rel = node.path === path ? "" : node.path.slice(path.length + 1);
-      result.push({
-        name: node.name,
-        path: displayPath + (rel ? "/" + rel : ""),
-        type: node.type,
-        size: node.size,
-        created: new Date(node.created).toISOString(),
-        edited: new Date(node.edited).toISOString(),
-        count: node.count,
-        locked: found ? found.lock.mode : "none",
-        owner: found ? found.lock.owner : "",
-      });
+    const children = childrenByParent.get(path);
+    if (children) {
+      for (const childPath of children) {
+        const node = nodes.get(childPath);
+        if (!node) continue;
+        const found = findLock(node);
+        const key = found ? unlockKey(found.lock) : null;
+        if (found && found.lock.mode === "full" && !key) continue;
+        const rel = childPath === path ? "" : childPath.slice(path.length + 1);
+        result.push({
+          name: node.name,
+          path: displayPath + (rel ? "/" + rel : ""),
+          type: node.type,
+          size: node.size,
+          created: new Date(node.created).toISOString(),
+          edited: new Date(node.edited).toISOString(),
+          count: node.count,
+          locked: found ? found.lock.mode : "none",
+          owner: found ? found.lock.owner : "",
+        });
+      }
     }
     result.sort((a, b) => a.name.localeCompare(b.name));
     return result;
@@ -285,9 +312,17 @@ export function setup() {
 
   const descendants = (path) => {
     const list = [];
-    const prefix = path + "/";
-    for (const node of nodes.values()) {
-      if (node.path === path || node.path.startsWith(prefix)) list.push(node);
+    const root = nodes.get(path);
+    if (root) list.push(root);
+    const queue = [path];
+    for (let head = 0; head < queue.length; head++) {
+      const children = childrenByParent.get(queue[head]);
+      if (!children) continue;
+      for (const childPath of children) {
+        const node = nodes.get(childPath);
+        if (node) list.push(node);
+        queue.push(childPath);
+      }
     }
     return list;
   };
@@ -406,7 +441,7 @@ export function setup() {
       if (found.lock.mode === "see") throw new Error("locked: edit denied");
     }
 
-    for (const item of targets) nodes.delete(item.path);
+    for (const item of targets) removePath(item.path);
     resetKeyCache();
     return "";
   };
@@ -588,6 +623,7 @@ export function setup() {
     }
 
     nodes.clear();
+    childrenByParent.clear();
     auth.clear();
     resetKeyCache();
 
@@ -627,7 +663,7 @@ export function setup() {
               edited: Number(raw.lock.edited) || node.created,
             }
           : null;
-      nodes.set(path, node);
+      addNode(path, node);
     }
 
     if (typeof data.storage === "string") storageMode = data.storage;

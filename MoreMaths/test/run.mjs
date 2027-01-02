@@ -9,6 +9,7 @@ const suites = [
   "units-mechanics-suite.mjs",
   "builders-suite.mjs",
   "regression-suite.mjs",
+  "numerical-suite.mjs",
   "manifest-suite.mjs",
 ];
 const tools = process.argv.slice(2);

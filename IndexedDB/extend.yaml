@@ -456,6 +456,72 @@ blocks:
       VALUE:
         type: string
         defaultValue: ""
+  - opcode: searchStoreLimit
+    blockType: reporter
+    text: "search store [STORE] for [TEXT] limit [LIMIT]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      TEXT:
+        type: string
+        defaultValue: ""
+      LIMIT:
+        type: number
+        defaultValue: 100
+  - opcode: searchEntriesLimit
+    blockType: reporter
+    text: "search entries in store [STORE] for [TEXT] limit [LIMIT]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      TEXT:
+        type: string
+        defaultValue: ""
+      LIMIT:
+        type: number
+        defaultValue: 100
+  - opcode: searchFieldLimit
+    blockType: reporter
+    text: "search store [STORE] field [FIELD] [MATCH] value [VALUE] limit [LIMIT]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      FIELD:
+        type: string
+        defaultValue: "name"
+      MATCH:
+        type: string
+        menu: matches
+        defaultValue: "contains"
+      VALUE:
+        type: string
+        defaultValue: ""
+      LIMIT:
+        type: number
+        defaultValue: 100
+  - opcode: searchFieldEntriesLimit
+    blockType: reporter
+    text: "search entries in store [STORE] field [FIELD] [MATCH] value [VALUE] limit [LIMIT]"
+    arguments:
+      STORE:
+        type: string
+        defaultValue: "records"
+      FIELD:
+        type: string
+        defaultValue: "name"
+      MATCH:
+        type: string
+        menu: matches
+        defaultValue: "contains"
+      VALUE:
+        type: string
+        defaultValue: ""
+      LIMIT:
+        type: number
+        defaultValue: 100
   - "---"
   - blockType: label
     text: "Cursor"

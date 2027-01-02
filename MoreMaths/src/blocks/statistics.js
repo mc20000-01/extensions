@@ -176,16 +176,17 @@ export function listCovariance(args, util) {
   const n = Math.min(xs.length, ys.length);
   const sample = Scratch.Cast.toBoolean(args.SAMPLE);
   if (n === 0 || (sample && n < 2)) return 0;
-  let sumX = 0;
-  let sumY = 0;
-  for (let i = 0; i < n; i++) {
-    sumX += xs[i];
-    sumY += ys[i];
-  }
-  const meanX = sumX / n;
-  const meanY = sumY / n;
+  // Online centered covariance, matching regressionOf and avoiding cancellation.
+  let meanX = 0;
+  let meanY = 0;
   let total = 0;
-  for (let i = 0; i < n; i++) total += (xs[i] - meanX) * (ys[i] - meanY);
+  for (let i = 0; i < n; i++) {
+    const dx = xs[i] - meanX;
+    meanX += dx / (i + 1);
+    const dy = ys[i] - meanY;
+    meanY += dy / (i + 1);
+    total += dx * (ys[i] - meanY);
+  }
   return total / (sample ? n - 1 : n);
 }
 

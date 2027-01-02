@@ -29,12 +29,21 @@
 
     const safeBoolean = (value) => value === true;
 
-    const mediaMatches = (env, query) =>
-      safeCall(() => {
-        if (!env || typeof env.matchMedia !== "function") return false;
-        const list = env.matchMedia(query);
-        return safeBoolean(list && list.matches);
-      }, false);
+    const mediaLists = new WeakMap();
+    const mediaMatches = (env, query) => {
+      if (!env || typeof env.matchMedia !== "function") return false;
+      let lists = mediaLists.get(env);
+      if (!lists) {
+        lists = new Map();
+        mediaLists.set(env, lists);
+      }
+      let list = lists.get(query);
+      if (list === undefined) {
+        list = safeCall(() => env.matchMedia(query), null);
+        lists.set(query, list);
+      }
+      return safeBoolean(list && list.matches);
+    };
 
     Scratch.extensions.browserDataUtils = {
       DOWNLOADS_URL,
@@ -91,6 +100,9 @@
         batteryDischargingTime: 0,
       };
 
+      let timeZoneCache = null;
+      const batteryPromises = new WeakMap();
+
       const readSync = (env) => {
         const root = env || {};
         const nav = safeCall(() => root.navigator, null);
@@ -102,6 +114,12 @@
           ? safeCall(() => nav.connection || nav.mozConnection || nav.webkitConnection, null)
           : null;
         const intl = safeCall(() => root.Intl, null) || (typeof Intl !== "undefined" ? Intl : null);
+        if (timeZoneCache === null && intl) {
+          timeZoneCache = safeCall(
+            () => safeString(new intl.DateTimeFormat().resolvedOptions().timeZone, ""),
+            "",
+          );
+        }
         const languagesRaw = nav ? safeCall(() => nav.languages, null) : null;
         const languages = Array.isArray(languagesRaw)
           ? languagesRaw.map((item) => safeString(item, "")).join(", ")
@@ -109,9 +127,7 @@
         const maxTouchPoints = nav ? finiteNumber(safeCall(() => nav.maxTouchPoints, 0), 0) : 0;
         const pointerCoarse = mediaMatches(root, "(pointer: coarse)");
         const pointerFine = mediaMatches(root, "(pointer: fine)");
-        const timeZone = intl
-          ? safeCall(() => safeString(new intl.DateTimeFormat().resolvedOptions().timeZone, ""), "")
-          : "";
+        const timeZone = timeZoneCache || "";
         const orientation = safeCall(
           () => safeString(scr && scr.orientation && scr.orientation.type, ""),
           "",
@@ -178,8 +194,15 @@
         if (!nav) return Promise.resolve({ ...fallback });
         const getBattery = safeCall(() => nav.getBattery, null);
         if (typeof getBattery !== "function") return Promise.resolve({ ...fallback });
-        const pending = safeCall(() => getBattery.call(nav), null);
-        if (!pending || typeof pending.then !== "function") return Promise.resolve({ ...fallback });
+        let pending = batteryPromises.get(nav);
+        if (!pending) {
+          pending = safeCall(() => getBattery.call(nav), null);
+          if (!pending || typeof pending.then !== "function") {
+            return Promise.resolve({ ...fallback });
+          }
+          pending = Promise.resolve(pending);
+          batteryPromises.set(nav, pending);
+        }
 
         return Promise.resolve(pending)
           .then((battery) => {
