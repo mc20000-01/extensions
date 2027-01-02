@@ -4,8 +4,8 @@ export function setup() {
   const { Cast } = Scratch;
   const DEFAULT_LINUX_URL =
     "https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs";
-  const FALLBACK_LINUX_URL =
-    "https://unpkg.com/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs";
+  const DEFAULT_LINUX_SHA256 =
+    "ccdec27a04d1ad6439ed2aafce2cef2943b85384b41242b6c2c3cb739185fc90";
   // GitHub release assets send no CORS header, so browsers cannot read them.
   // These mirrors add CORS and keep Range support.
   const LINUX_GITHUB_PROXIES = [
@@ -57,7 +57,7 @@ export function setup() {
   let linuxVm = null;
   let linuxShell = null;
   let linuxBooted = false;
-  let linuxShellRunning = false;
+  let linuxShellActive = false;
   let linuxTerminal = "";
   let linuxLastError = "";
   let linuxLastStderr = "";
@@ -101,6 +101,53 @@ export function setup() {
   let linuxDistroUrls = { ...DEFAULT_LINUX_DISTROS };
   let linuxBootDistroUrl = "";
   const errText = (err) => String(err && err.message ? err.message : err);
+  const bytesToHex = (bytes) => {
+    let out = "";
+    for (let i = 0; i < bytes.length; i++) {
+      out += bytes[i].toString(16).padStart(2, "0");
+    }
+    return out;
+  };
+  const sha256Hex = async (bytes) => {
+    if (!globalThis.crypto || !globalThis.crypto.subtle) {
+      throw new Error("Web Crypto is not available");
+    }
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+    return bytesToHex(new Uint8Array(digest));
+  };
+  const verifyScriptHash = async (url, expectedHex) => {
+    const response = await Scratch.fetch(url);
+    if (!response || !response.ok) {
+      const status = response ? response.status : "?";
+      throw new Error(`could not download ${url}: HTTP ${status}`);
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const actual = await sha256Hex(bytes);
+    if (actual !== expectedHex) {
+      throw new Error(
+        `SHA-256 mismatch for ${url}: expected ${expectedHex}, got ${actual}`,
+      );
+    }
+    return bytes;
+  };
+  const importVerifiedLinuxSdk = async (url, expectedHex) => {
+    const bytes = await verifyScriptHash(url, expectedHex);
+    // The SDK resolves its chunks and kernel wasm from this directory. Point
+    // those relative URLs at the same pinned CDN directory before running.
+    const base = url.slice(0, url.lastIndexOf("/") + 1);
+    const source = textDecoder
+      .decode(bytes)
+      .split('\"./')
+      .join('"' + base);
+    const blobUrl = URL.createObjectURL(
+      new Blob([source], { type: "text/javascript" }),
+    );
+    try {
+      return await import(blobUrl);
+    } finally {
+      URL.revokeObjectURL(blobUrl);
+    }
+  };
   const parseLinuxOnOff = (value, fallback) => {
     const text = Cast.toString(value).trim().toLowerCase();
     if (!text) return fallback;
@@ -120,23 +167,23 @@ export function setup() {
   };
   const loadLinuxSdk = async () => {
     if (linuxSdk) return linuxSdk;
-    const urls = [linuxSdkUrl];
-    if (linuxSdkUrl === DEFAULT_LINUX_URL) urls.push(FALLBACK_LINUX_URL);
-    let lastErr = null;
-    for (const url of urls) {
-      try {
-        const mod = await import(url);
-        const sdk = mod && mod.createKernel ? mod : mod && mod.default;
-        if (!sdk || typeof sdk.createKernel !== "function") {
-          throw new Error("module has no createKernel export");
-        }
-        linuxSdk = sdk;
-        return sdk;
-      } catch (err) {
-        lastErr = err;
+    const url = linuxSdkUrl;
+    try {
+      // Default URL: verify the exact file, then run those verified bytes.
+      // Custom URL: runs JavaScript from the address the project gives.
+      const mod =
+        url === DEFAULT_LINUX_URL
+          ? await importVerifiedLinuxSdk(url, DEFAULT_LINUX_SHA256)
+          : await import(url);
+      const sdk = mod && mod.createKernel ? mod : mod && mod.default;
+      if (!sdk || typeof sdk.createKernel !== "function") {
+        throw new Error("module has no createKernel export");
       }
+      linuxSdk = sdk;
+      return sdk;
+    } catch (err) {
+      throw new Error(`could not load unkernel SDK (${errText(err)})`);
     }
-    throw new Error(`could not load unkernel SDK (${errText(lastErr)})`);
   };
 
   const safeLinuxDiskName = (value) => {
@@ -807,7 +854,7 @@ export function setup() {
         linuxVm = null;
         linuxBooted = false;
         linuxShell = null;
-        linuxShellRunning = false;
+        linuxShellActive = false;
         linuxRunningDistroName = "";
       }
     };
@@ -817,7 +864,7 @@ export function setup() {
   const stopLinuxVm = async () => {
     const shell = linuxShell;
     linuxShell = null;
-    linuxShellRunning = false;
+    linuxShellActive = false;
     if (shell) {
       try {
         if (shell.kill) shell.kill("SIGHUP");
@@ -1009,7 +1056,7 @@ export function setup() {
     });
     const shell = linuxShell;
     linuxShell = null;
-    linuxShellRunning = false;
+    linuxShellActive = false;
     if (shell) {
       try {
         await shell.close();
@@ -1138,13 +1185,13 @@ export function setup() {
           timeout: linuxDistro ? 120000 : 30000,
         });
         linuxShell = shell;
-        linuxShellRunning = true;
+        linuxShellActive = true;
         pumpShellOutput(shell);
         if (shell.ended && typeof shell.ended.then === "function") {
           const clearShell = () => {
             if (linuxShell === shell) {
               linuxShell = null;
-              linuxShellRunning = false;
+              linuxShellActive = false;
             }
           };
           shell.ended.then(clearShell).catch(clearShell);
@@ -1168,7 +1215,7 @@ export function setup() {
     if (linuxShell) {
       const old = linuxShell;
       linuxShell = null;
-      linuxShellRunning = false;
+      linuxShellActive = false;
       try {
         await old.close();
       } catch {
@@ -1210,13 +1257,13 @@ export function setup() {
       }
     }
     linuxShell = shell;
-    linuxShellRunning = true;
+    linuxShellActive = true;
     pumpShellOutput(shell);
     if (shell.ended && typeof shell.ended.then === "function") {
       const clear = () => {
         if (linuxShell === shell) {
           linuxShell = null;
-          linuxShellRunning = false;
+          linuxShellActive = false;
         }
       };
       shell.ended.then(clear).catch(clear);

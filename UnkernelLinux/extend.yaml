@@ -1,6 +1,6 @@
 name: "Unkernel Linux"
-version: "0.2.3"
-description: "unkernel Linux VM with OPFS disks, snapshots, CLI, mouse, keyboard, sound, microphone, camera, framebuffer and named distro blocks"
+version: "0.2.4"
+description: "unkernel Linux VM with OPFS disks, snapshots, CLI, mouse, keyboard, sound, microphone, camera, framebuffer and named distro blocks. The set linux vm url block runs JavaScript from the address the project gives."
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
 

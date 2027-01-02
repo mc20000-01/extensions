@@ -55,7 +55,7 @@ export async function bootLinux(args) {
     linuxVm = null;
     linuxBooted = false;
     linuxShell = null;
-    linuxShellRunning = false;
+    linuxShellActive = false;
   }
 }
 
@@ -77,7 +77,7 @@ export async function bootLinuxWithDisk(args) {
     linuxVm = null;
     linuxBooted = false;
     linuxShell = null;
-    linuxShellRunning = false;
+    linuxShellActive = false;
   }
 }
 
@@ -163,7 +163,7 @@ export async function resumeLinuxFromSnapshot(args) {
     linuxVm = null;
     linuxBooted = false;
     linuxShell = null;
-    linuxShellRunning = false;
+    linuxShellActive = false;
   }
 }
 
@@ -237,7 +237,7 @@ export async function startLinuxShell(args) {
 }
 
 export function linuxShellRunning() {
-  return Boolean(linuxShell && linuxShellRunning);
+  return Boolean(linuxShell && linuxShellActive);
 }
 
 export async function linuxExec(args) {

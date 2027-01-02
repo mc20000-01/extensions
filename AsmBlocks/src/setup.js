@@ -7,7 +7,8 @@ export function setup() {
   const EMPTY_BYTES = new Uint8Array(0);
 
   const DEFAULT_WAT_URL = "https://cdn.jsdelivr.net/npm/wabt@1.0.39/+esm";
-  const FALLBACK_WAT_URL = "https://esm.sh/wabt@1.0.39";
+  const DEFAULT_WAT_SHA256 =
+    "60e0d6f842b0dc4148d0b995dc61cbbdd8f9fc2ad15239fc5f68fb3c4e8548f0";
   const WASM_FUNCS = new Map();
   let wasmPending = null;
   let wasmLastError = "";
@@ -24,6 +25,46 @@ export function setup() {
   let watCompilerLoadedUrl = "";
 
   const errText = (err) => String(err && err.message ? err.message : err);
+  const bytesToHex = (bytes) => {
+    let out = "";
+    for (let i = 0; i < bytes.length; i++) {
+      out += bytes[i].toString(16).padStart(2, "0");
+    }
+    return out;
+  };
+  const sha256Hex = async (bytes) => {
+    if (!globalThis.crypto || !globalThis.crypto.subtle) {
+      throw new Error("Web Crypto is not available");
+    }
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+    return bytesToHex(new Uint8Array(digest));
+  };
+  const verifyScriptHash = async (url, expectedHex) => {
+    const response = await Scratch.fetch(url);
+    if (!response || !response.ok) {
+      const status = response ? response.status : "?";
+      throw new Error(`could not download ${url}: HTTP ${status}`);
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const actual = await sha256Hex(bytes);
+    if (actual !== expectedHex) {
+      throw new Error(
+        `SHA-256 mismatch for ${url}: expected ${expectedHex}, got ${actual}`,
+      );
+    }
+    return bytes;
+  };
+  const importVerifiedScript = async (url, expectedHex) => {
+    const bytes = await verifyScriptHash(url, expectedHex);
+    const blobUrl = URL.createObjectURL(
+      new Blob([bytes], { type: "text/javascript" }),
+    );
+    try {
+      return await import(blobUrl);
+    } finally {
+      URL.revokeObjectURL(blobUrl);
+    }
+  };
   const toF64 = (value) => {
     const n = Number(value);
     return Number.isFinite(n) ? n : 0;
@@ -167,27 +208,29 @@ export function setup() {
 
   const loadWatCompiler = async () => {
     if (watCompiler && watCompilerLoadedUrl === watCompilerUrl) return watCompiler;
-    const urls = [watCompilerUrl];
-    if (watCompilerUrl === DEFAULT_WAT_URL) urls.push(FALLBACK_WAT_URL);
-    let lastErr = null;
-    for (const url of urls) {
-      try {
-        const mod = await import(url);
-        const init = mod && (mod.default || mod);
-        const loaded = typeof init === "function" ? await init() : init;
-        const wabt =
-          loaded && typeof loaded.then === "function" ? await loaded : loaded;
-        if (!wabt || typeof wabt.parseWat !== "function") {
-          throw new Error("module is not a WAT compiler");
-        }
-        watCompiler = wabt;
-        watCompilerLoadedUrl = watCompilerUrl;
-        return wabt;
-      } catch (err) {
-        lastErr = err;
+    const url = watCompilerUrl;
+    try {
+      // Default URL: verify the exact file, then run those verified bytes.
+      // Custom URL: runs JavaScript from the address the project gives.
+      const mod =
+        url === DEFAULT_WAT_URL
+          ? await importVerifiedScript(url, DEFAULT_WAT_SHA256)
+          : await import(url);
+      const init = mod && (mod.default || mod);
+      const loaded = typeof init === "function" ? await init() : init;
+      const wabt =
+        loaded && typeof loaded.then === "function" ? await loaded : loaded;
+      if (!wabt || typeof wabt.parseWat !== "function") {
+        throw new Error("module is not a WAT compiler");
       }
+      watCompiler = wabt;
+      watCompilerLoadedUrl = url;
+      return wabt;
+    } catch (err) {
+      watCompiler = null;
+      watCompilerLoadedUrl = "";
+      throw new Error(`could not load WAT compiler (${errText(err)})`);
     }
-    throw new Error(`could not load WAT compiler (${errText(lastErr)})`);
   };
 
   const compileWatSource = async (source) => {

@@ -58,10 +58,26 @@ blocks to control it.
 
 The browser SDK is downloaded on first boot from
 `https://cdn.jsdelivr.net/npm/unkernel@0.3.0-261211-8c60aa6/dist/web.mjs`.
-Use `set linux vm url [url]` to point at another copy. If the URL is a
-distro image (`.erofs`, `unoci.dev` or a GitHub release asset), the block
-keeps the SDK URL and remembers the image for `boot linux vm` when `distro`
-is empty, so `set linux vm url [linux distro [name] url]` also works.
+The extension fetches that exact file, checks its SHA-256 hash
+(`ccdec27a04d1ad6439ed2aafce2cef2943b85384b41242b6c2c3cb739185fc90`) and
+runs it only if the hash matches. Source and review copy:
+<https://github.com/pithings/unkernel> (npm package
+`unkernel@0.3.0-261211-8c60aa6`).
+
+The SDK downloads these files itself from the same jsDelivr package path:
+
+- `dist/_chunks/core.mjs` (and `dist/_chunks/client.mjs` when needed)
+- `dist/unkernel.wasm` (the Linux kernel wasm module, about 13 MB)
+- `dist/_chunks/vk-host.mjs`, `dist/_chunks/vk-shader.mjs`, `dist/virgl.mjs`,
+  `dist/virgl.wasm` and `dist/kwvk-naga.wasm` only when a guest uses the
+  optional graphics path
+- the distro images and Wisp network servers listed above
+
+`set linux vm url [url]` runs JavaScript from the address the project gives,
+without a hash check. If the URL is a distro image (`.erofs`, `unoci.dev` or
+a GitHub release asset), the block keeps the SDK URL and remembers the image
+for `boot linux vm` when `distro` is empty, so
+`set linux vm url [linux distro [name] url]` also works.
 `linux vm running?`, `linux last error` and `linux shell running?` report
 state. Boot and shell errors are also written to the Linux terminal output.
 

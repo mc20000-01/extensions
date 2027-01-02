@@ -41,9 +41,15 @@ module can export `main`, `run`, the function name, or any first function.
 - `wasm code from [source]` also accepts an https URL, a data URL, or the name
   of a Scratch list whose lines are the source
 
-WAT text is compiled with WABT, loaded on first use from
-`https://cdn.jsdelivr.net/npm/wabt@1.0.39/+esm`. Use `set wat compiler url [url]` to use another
-WABT build or a self-hosted copy.
+WAT text is compiled with WABT 1.0.39. On first use the extension fetches
+`https://cdn.jsdelivr.net/npm/wabt@1.0.39/+esm`, checks its SHA-256 hash
+(`60e0d6f842b0dc4148d0b995dc61cbbdd8f9fc2ad15239fc5f68fb3c4e8548f0`) and runs
+it only if the hash matches. The wabt ESM file does not download other files.
+WABT source: <https://github.com/WebAssembly/wabt>.
+
+`set wat compiler url [url]` runs JavaScript from the address the project
+gives, without a hash check. Use it only for a WABT build or self-hosted copy
+that you trust.
 
 ### Host imports for passthrough
 

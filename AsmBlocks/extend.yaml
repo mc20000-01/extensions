@@ -1,6 +1,6 @@
 name: "AsmBlocks"
-version: "0.1.13"
-description: "Custom WebAssembly functions with variable and list passthrough"
+version: "0.1.14"
+description: "Custom WebAssembly functions with variable and list passthrough. The set wat compiler url block runs JavaScript from the address the project gives."
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
 
