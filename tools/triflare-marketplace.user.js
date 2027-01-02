@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Triflare Marketplace for Scratch Mods
 // @namespace    https://sdisk.us/triflare/
-// @version      8.8
-// @description  Adds Triflare Marketplace extensions to TurboWarp, MistWarp, PenguinMod, Snail IDE, AmpMod and compatible Scratch forks, with a project extension updater
+// @version      8.9
+// @description  Adds Triflare Marketplace extensions to TurboWarp, MistWarp, PenguinMod, Snail IDE, AmpMod and compatible Scratch forks, with a project extension updater in the extension library and top bar
 // @author       mc20000
 // @match        https://turbowarp.org/*
 // @match        https://*.turbowarp.org/*
@@ -35,7 +35,7 @@
 
     const API = 'https://marketplace.sdisk.us';
     const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
-    const VERSION = '8.8';
+    const VERSION = '8.9';
 
     const UPDATER_GITHUB_BASE =
         'https://raw.githubusercontent.com/mc20000-01/extensions/main/';
@@ -84,11 +84,21 @@
         '[class*="windowed-modal_windowed-modal-content"]'
     ].join(', ');
 
+    const TOP_BAR_SELECTORS = [
+        '#app > div > div > div.gui_page-wrapper_cnxkP.box_box_-iBWH > div.gui_menu-bar-position_5XXx6.menu-bar_menu-bar_p_97G.menu-bar_icons-only_lvmPE.box_box_-iBWH',
+        '[class*="gui_menu-bar-position_"]',
+        '[class*="menu-bar_menu-bar-position_"]',
+        '[class*="menu-bar_menu-bar_"]',
+        '[class*="menu-bar_main-menu_"]',
+        '#app [class*="menu-bar"]'
+    ];
+
     let extensions = [];
     let legacyBox = null;
     let legacyTemplate = null;
     let legacyLastKey = '';
     let legacyUpdater = null;
+    let topBarUpdater = null;
     let modernRoot = null;
     let modernSignature = '';
     let started = false;
@@ -1577,6 +1587,134 @@
         renderUpdaterNode(legacyUpdater);
     }
 
+    function isTopBarClass(element) {
+        const classes = typeof element?.className === 'string'
+            ? element.className.split(/\s+/).filter(Boolean)
+            : [];
+
+        return classes.some(name =>
+            /^gui_menu-bar-position_/.test(name) ||
+            /^menu-bar_menu-bar-position_/.test(name) ||
+            (
+                /^menu-bar_menu-bar_/.test(name) &&
+                !/^menu-bar_menu-bar-(?:item|position|button|icon)/.test(name)
+            )
+        );
+    }
+
+    function findTopBar() {
+        for (const selector of TOP_BAR_SELECTORS) {
+            const candidates = $$(selector).filter(element =>
+                isTopBarClass(element) &&
+                !element.closest('[data-triflare-root], [data-triflare-updater]') &&
+                element.getClientRects().length > 0
+            );
+
+            if (candidates.length) return candidates[candidates.length - 1];
+        }
+
+        const fallback = $$('#app [class*="menu-bar"]').filter(element =>
+            !element.closest('[data-triflare-root], [data-triflare-updater]') &&
+            element.getClientRects().length > 0
+        ).sort((left, right) =>
+            (right.getBoundingClientRect?.().width || 0) -
+            (left.getBoundingClientRect?.().width || 0)
+        );
+
+        return fallback[0] || null;
+    }
+
+    function buildTopBarUpdater(doc) {
+        const node = doc.createElement('button');
+
+        node.type = 'button';
+        node.className = 'triflare-topbar-updater';
+        node.dataset.triflareUpdater = '';
+        node.hidden = true;
+
+        node.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            runUpdater();
+        });
+
+        return node;
+    }
+
+    function renderTopBarUpdater(node) {
+        if (!node) return;
+
+        const items = updaterState.items;
+        const busy = updaterState.busy;
+        const visible = busy || items.length > 0;
+
+        const title = items.map(item => {
+            const from = item.oldVersion
+                ? ` v${item.oldVersion}`
+                : item.source
+                    ? ` (${item.source})`
+                    : '';
+
+            const to = item.latestVersion
+                ? ` → v${item.latestVersion}`
+                : '';
+
+            return `${item.name}${from}${to}`;
+        }).join(' · ');
+
+        const signature = [
+            visible ? '1' : '0',
+            busy ? '1' : '0',
+            items
+                .map(item =>
+                    `${item.key}:${item.source}:${fingerprint(item.oldUrl)}:${item.newUrl}`
+                )
+                .join('|')
+        ].join('\n');
+
+        if (node.dataset.triflareTopbarSignature === signature) {
+            node.hidden = !visible;
+            return;
+        }
+
+        node.dataset.triflareTopbarSignature = signature;
+        node.hidden = !visible;
+        node.disabled = busy;
+
+        node.textContent = busy
+            ? 'Updating extensions…'
+            : items.length === 1
+                ? `Update ${items[0].name}`
+                : `Update extensions (${items.length})`;
+
+        node.title = title || 'Update project extensions';
+    }
+
+    function syncTopBarUpdater() {
+        const bar = findTopBar();
+
+        if (!bar) {
+            if (topBarUpdater && !topBarUpdater.isConnected) {
+                topBarUpdater = null;
+            }
+            return;
+        }
+
+        const doc = bar.ownerDocument || document;
+
+        if (!topBarUpdater || topBarUpdater.ownerDocument !== doc) {
+            topBarUpdater = buildTopBarUpdater(doc);
+        }
+
+        if (topBarUpdater.parentElement !== bar) {
+            bar.appendChild(topBarUpdater);
+        }
+
+        installModernStyles(doc);
+        refreshUpdaterPlan(false, getVM(bar));
+        renderTopBarUpdater(topBarUpdater);
+    }
+
     // ---------------------------------------------------------------------
     // MistWarp's newer ExtensionWindow UI
     // ---------------------------------------------------------------------
@@ -2001,6 +2139,43 @@
                 opacity: 0.75;
                 font-size: 0.7rem;
                 line-height: 1.35;
+            }
+
+            .triflare-topbar-updater {
+                display: inline-flex;
+                align-items: center;
+                align-self: center;
+                box-sizing: border-box;
+                height: 2rem;
+                margin: 0 0.35rem;
+                padding: 0 0.7rem;
+                border: 1px solid var(--looks-secondary, #4c97ff);
+                border-radius: 0.4rem;
+                background: var(--looks-secondary, #4c97ff);
+                color: #fff;
+                font: inherit;
+                font-size: 0.75rem;
+                font-weight: 600;
+                white-space: nowrap;
+                cursor: pointer;
+            }
+
+            .triflare-topbar-updater[hidden] {
+                display: none;
+            }
+
+            .triflare-topbar-updater:hover {
+                filter: brightness(1.06);
+            }
+
+            .triflare-topbar-updater:disabled {
+                opacity: 0.65;
+                cursor: default;
+            }
+
+            .triflare-topbar-updater:focus-visible {
+                outline: 2px solid var(--looks-secondary, #4c97ff);
+                outline-offset: 2px;
             }
 
             .triflare-marketplace-heading {
@@ -2710,6 +2885,12 @@
             } catch (error) {
                 console.error('[triflare] UI sync failed', error);
             }
+
+            try {
+                syncTopBarUpdater();
+            } catch (error) {
+                console.error('[triflare] top bar updater sync failed', error);
+            }
         });
     }
 
@@ -2815,6 +2996,9 @@
             legacyGridFound: !!legacyGrid,
             legacyTemplateFound: !!legacyTemplate,
             legacyBoxMounted: !!legacyBox?.isConnected,
+
+            topBarFound: !!findTopBar(),
+            topBarUpdaterMounted: !!topBarUpdater?.isConnected,
 
             updaterItems: updaterState.items.length,
             updaterSources: updaterState.items.map(
