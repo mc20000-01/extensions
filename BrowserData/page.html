@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Embed</title>
+  <style>
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #ffffff;
+    }
+    #embed-frame {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      border: none;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      background-color: #ffffff;
+    }
+    #embed-frame.ready {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+    body.mw-booting #app {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <iframe id="embed-frame" allow="fullscreen; autoplay; clipboard-read; clipboard-write" allowfullscreen></iframe>
+  <script>
+    (function () {
+      const DEFAULT_URL = "https://mistwarp.org/project/p1798857784803328712Ehsn8w";
+      const FLAG_SELECTORS = [
+        "#app > div.stage-wrapper_stage-wrapper_wLjZi.stage-wrapper_embedded_Fd2ao.stage-wrapper_full-screen_MUOKM.box_box_-iBWH > div:nth-child(1) > div > div > div.controls_controls-container_5vxTf > button.green-flag_green-flag_58I3K",
+        "#app [class*='controls-container'] button[class*='green-flag']",
+        "button[class*='green-flag']"
+      ];
+      const CANVAS_SELECTORS = [
+        "#app > div.stage-wrapper_stage-wrapper_wLjZi.stage-wrapper_embedded_Fd2ao.stage-wrapper_full-screen_MUOKM.box_box_-iBWH > div.stage-wrapper_stage-canvas-wrapper_pz_Hk.box_box_-iBWH",
+        "#app [class*='stage-canvas-wrapper']"
+      ];
+      function toEmbedUrl(inputUrl) {
+        const match = inputUrl.match(/^https?:\/\/(?:www\.)?mistwarp\.org\/project\/([^/?#]+)/i);
+        return match ? `https://mistwarp.org/${match[1]}/embed?autoplay` : inputUrl;
+      }
+      function pick(doc, selectors) {
+        for (const sel of selectors) {
+          const el = doc.querySelector(sel);
+          if (el) return el;
+        }
+        return null;
+      }
+      function pruneToCanvas(doc, keep) {
+        let current = keep;
+        while (current && current !== doc.body) {
+          const parent = current.parentElement;
+          if (!parent) break;
+          for (const child of Array.from(parent.children)) {
+            if (child !== current) child.remove();
+          }
+          current = parent;
+        }
+      }
+      function runStageIsolator(doc, onIsolated) {
+        if (!doc || !doc.documentElement) return;
+        let clicked = false;
+        let finished = false;
+        const check = () => {
+          if (finished) return;
+          const flag = pick(doc, FLAG_SELECTORS);
+          const canvasWrapper = pick(doc, CANVAS_SELECTORS);
+          const canvas = canvasWrapper && canvasWrapper.querySelector("canvas");
+          if (!flag || !canvas || canvas.width === 0) return;
+          if (!clicked) { clicked = true; flag.click(); return; }
+          finished = true;
+          observer.disconnect();
+          pruneToCanvas(doc, canvasWrapper);
+          doc.documentElement.classList.remove("mw-booting");
+          doc.body && doc.body.classList.remove("mw-booting");
+          if (typeof onIsolated === "function") onIsolated();
+        };
+        const observer = new MutationObserver(check);
+        observer.observe(doc.documentElement, { childList: true, subtree: true });
+        check();
+      }
+      const params = new URLSearchParams(window.location.search);
+      const iframe = document.getElementById("embed-frame");
+      let revealed = false;
+      const reveal = () => { if (!revealed) { revealed = true; iframe.classList.add("ready"); } };
+      iframe.addEventListener("load", () => {
+        try {
+          const frameDoc = iframe.contentDocument || iframe.contentWindow.document;
+          if (frameDoc && frameDoc.documentElement) { runStageIsolator(frameDoc, reveal); return; }
+        } catch (_) {}
+        reveal();
+      });
+      iframe.src = toEmbedUrl(params.get("url") || DEFAULT_URL);
+    })();
+  </script>
+</body>
+</html>

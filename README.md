@@ -57,4 +57,4 @@ results, accuracy snapshots, known tradeoffs and what was not measured.
 
 `index.html` is the dark landing page served by GitHub Pages at
 https://exts.sdisk.us. It links every extension to the marketplace, its source,
-and its latest marketplace download.
+and the Git repository where users can get the repo and extension files.

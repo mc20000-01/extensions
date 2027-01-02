@@ -161,3 +161,6 @@ rotur-credentials*
 # extension build and publish hashes (local cache)
 .build-hashes
 .publish-hashes
+
+# separate mistsite template repository
+BrowserData/mistsite/

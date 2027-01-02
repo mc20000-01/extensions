@@ -13,6 +13,13 @@
     "ext/utils.js",
     "ext/data.js",
     "ext/index.js",
+    "ext/ui-patch.js",
     "manifest.json"
-  ]
+  ],
+  "uiPatcher": {
+    "entry": "ext/ui-patch.js",
+    "repoUrl": "https://github.com/mc20000-01/extensions",
+    "replacesDownloadControls": true,
+    "addsLinkOnExtensionPagesWithoutDownload": true
+  }
 }
