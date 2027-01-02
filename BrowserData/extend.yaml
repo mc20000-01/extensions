@@ -1,6 +1,6 @@
 name: "browser data"
-version: "0.1.3"
-description: "Read-only live window, screen, navigator, connection, media, time, page and battery values."
+version: "0.1.4"
+description: "Read-only live window, screen, browser, OS, device, navigator, connection, media, time, page and battery values."
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"
 
@@ -32,6 +32,7 @@ extension:
         - "devicePixelRatio"
         - "visualViewportWidth"
         - "visualViewportHeight"
+        - "aspectRatio"
     screenMetrics:
       acceptReporters: true
       items:
@@ -40,6 +41,8 @@ extension:
         - "availWidth"
         - "availHeight"
         - "colorDepth"
+        - "aspectRatio"
+        - "orientationAngle"
     navigatorText:
       acceptReporters: true
       items:
@@ -64,6 +67,17 @@ extension:
         - "level"
         - "chargingTime"
         - "dischargingTime"
+    browserProperties:
+      acceptReporters: true
+      items:
+        - "name"
+        - "version"
+        - "engine"
+    osProperties:
+      acceptReporters: true
+      items:
+        - "name"
+        - "version"
     downloadsVariants:
       acceptReporters: true
       items:
@@ -113,6 +127,27 @@ blocks:
   - opcode: isOnline
     blockType: boolean
     text: "online?"
+  - blockType: label
+    text: "Browser & OS"
+  - opcode: browserInfo
+    blockType: reporter
+    text: "browser [PROPERTY]"
+    arguments:
+      PROPERTY:
+        type: string
+        menu: browserProperties
+        defaultValue: "name"
+  - opcode: osInfo
+    blockType: reporter
+    text: "operating system [PROPERTY]"
+    arguments:
+      PROPERTY:
+        type: string
+        menu: osProperties
+        defaultValue: "name"
+  - opcode: deviceType
+    blockType: reporter
+    text: "device type"
   - blockType: label
     text: "Connection"
   - opcode: connectionEffectiveType

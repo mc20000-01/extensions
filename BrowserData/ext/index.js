@@ -20,14 +20,39 @@
     "devicePixelRatio",
     "visualViewportWidth",
     "visualViewportHeight",
+    "aspectRatio",
   ];
-  const screenItems = ["width", "height", "availWidth", "availHeight", "colorDepth"];
+  const windowKeys = {
+    aspectRatio: "windowAspectRatio",
+  };
+  const screenItems = [
+    "width",
+    "height",
+    "availWidth",
+    "availHeight",
+    "colorDepth",
+    "aspectRatio",
+    "orientationAngle",
+  ];
   const screenKeys = {
     width: "screenWidth",
     height: "screenHeight",
     availWidth: "screenAvailWidth",
     availHeight: "screenAvailHeight",
     colorDepth: "screenColorDepth",
+    aspectRatio: "screenAspectRatio",
+    orientationAngle: "screenOrientationAngle",
+  };
+  const browserItems = ["name", "version", "engine"];
+  const browserKeys = {
+    name: "browserName",
+    version: "browserVersion",
+    engine: "browserEngine",
+  };
+  const osItems = ["name", "version"];
+  const osKeys = {
+    name: "osName",
+    version: "osVersion",
   };
   const navigatorTextItems = ["language", "languages", "platform", "userAgent"];
   const navigatorNumberItems = ["hardwareConcurrency", "deviceMemory", "maxTouchPoints"];
@@ -149,6 +174,8 @@
           navigatorNumber: { acceptReporters: true, items: navigatorNumberItems },
           connectionNumbers: { acceptReporters: true, items: connectionItems },
           batteryNumbers: { acceptReporters: true, items: batteryItems },
+          browserProperties: { acceptReporters: true, items: browserItems },
+          osProperties: { acceptReporters: true, items: osItems },
           downloadsVariants: { acceptReporters: true, items: downloadsVariants },
         },
         blocks: [
@@ -211,6 +238,36 @@
             opcode: "isOnline",
             blockType: Scratch.BlockType.BOOLEAN,
             text: "online?",
+          },
+          { blockType: Scratch.BlockType.LABEL, text: "Browser & OS" },
+          {
+            opcode: "browserInfo",
+            blockType: Scratch.BlockType.REPORTER,
+            text: "browser [PROPERTY]",
+            arguments: {
+              PROPERTY: {
+                type: Scratch.ArgumentType.STRING,
+                menu: "browserProperties",
+                defaultValue: "name",
+              },
+            },
+          },
+          {
+            opcode: "osInfo",
+            blockType: Scratch.BlockType.REPORTER,
+            text: "operating system [PROPERTY]",
+            arguments: {
+              PROPERTY: {
+                type: Scratch.ArgumentType.STRING,
+                menu: "osProperties",
+                defaultValue: "name",
+              },
+            },
+          },
+          {
+            opcode: "deviceType",
+            blockType: Scratch.BlockType.REPORTER,
+            text: "device type",
           },
           { blockType: Scratch.BlockType.LABEL, text: "Connection" },
           {
@@ -329,7 +386,8 @@
     }
 
     windowMetric(args) {
-      return numeric(pick(args && args.METRIC, windowMetrics));
+      const key = pick(args && args.METRIC, windowMetrics);
+      return numeric(windowKeys[key] || key);
     }
 
     screenMetric(args) {
@@ -350,6 +408,18 @@
 
     isOnline() {
       return flag("onLine");
+    }
+
+    browserInfo(args) {
+      return text(browserKeys[pick(args && args.PROPERTY, browserItems)]);
+    }
+
+    osInfo(args) {
+      return text(osKeys[pick(args && args.PROPERTY, osItems)]);
+    }
+
+    deviceType() {
+      return text("deviceType");
     }
 
     connectionEffectiveType() {

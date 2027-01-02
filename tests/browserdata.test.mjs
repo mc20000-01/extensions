@@ -15,8 +15,9 @@ await test("BrowserData", async (t) => {
   const navigator = {
     language: "en-GB",
     languages: ["en-GB", "en"],
-    platform: "Linux",
-    userAgent: "test-agent",
+    platform: "Linux x86_64",
+    userAgent:
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     hardwareConcurrency: 8,
     deviceMemory: 4,
     maxTouchPoints: 1,
@@ -53,7 +54,7 @@ await test("BrowserData", async (t) => {
         availWidth: 1440,
         availHeight: 860,
         colorDepth: 24,
-        orientation: { type: "landscape-primary" },
+        orientation: { type: "landscape-primary", angle: 90 },
       },
       navigator,
       Intl: CountingIntl,
@@ -75,6 +76,15 @@ await test("BrowserData", async (t) => {
   t.eq(ext.navigatorText({ PROPERTY: "language" }), "en-GB", "navigator language");
   t.eq(ext.navigatorText({ PROPERTY: "languages" }), "en-GB, en", "navigator languages");
   t.eq(ext.navigatorNumber({ PROPERTY: "hardwareConcurrency" }), 8, "hardware concurrency");
+  t.eq(ext.browserInfo({ PROPERTY: "name" }), "Chrome", "browser name");
+  t.eq(ext.browserInfo({ PROPERTY: "version" }), "120.0.0.0", "browser version");
+  t.eq(ext.browserInfo({ PROPERTY: "engine" }), "Blink", "browser engine");
+  t.eq(ext.osInfo({ PROPERTY: "name" }), "Linux", "os name");
+  t.eq(ext.osInfo({ PROPERTY: "version" }), "", "os version");
+  t.eq(ext.deviceType(), "desktop", "device type");
+  t.close(ext.windowMetric({ METRIC: "aspectRatio" }), 1024 / 768, 1e-4, "window aspect ratio");
+  t.close(ext.screenMetric({ METRIC: "aspectRatio" }), 1440 / 900, 1e-4, "screen aspect ratio");
+  t.eq(ext.screenMetric({ METRIC: "orientationAngle" }), 90, "screen orientation angle");
   t.eq(ext.isOnline(), true, "online flag");
   t.eq(ext.connectionEffectiveType(), "4g", "connection type");
   t.eq(ext.connectionNumber({ PROPERTY: "rtt" }), 50, "connection rtt");
@@ -108,5 +118,34 @@ await test("BrowserData", async (t) => {
   t.eq(opened.length, 1, "downloads page opened");
   t.ok(opened[0].url.includes("variant=multifile"), "downloads variant query");
   t.eq(opened[0].target, "_blank", "downloads target");
+  env.close();
+});
+
+await test("BrowserData mobile detection", async (t) => {
+  const env = await loadExtension("BrowserData", {
+    globals: {
+      innerWidth: 390,
+      innerHeight: 844,
+      screen: {
+        width: 390,
+        height: 844,
+        orientation: { type: "portrait-primary", angle: 0 },
+      },
+      navigator: {
+        userAgent:
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Mobile/15E148 Safari/604.1",
+        platform: "iPhone",
+        maxTouchPoints: 5,
+      },
+    },
+  });
+  const ext = env.instance;
+  t.eq(ext.browserInfo({ PROPERTY: "name" }), "Safari", "mobile browser name");
+  t.eq(ext.browserInfo({ PROPERTY: "version" }), "17.1", "mobile browser version");
+  t.eq(ext.browserInfo({ PROPERTY: "engine" }), "WebKit", "mobile browser engine");
+  t.eq(ext.osInfo({ PROPERTY: "name" }), "iOS", "mobile os name");
+  t.eq(ext.osInfo({ PROPERTY: "version" }), "17.1", "mobile os version");
+  t.eq(ext.deviceType(), "mobile", "mobile device type");
+  t.close(ext.windowMetric({ METRIC: "aspectRatio" }), 390 / 844, 1e-4, "portrait aspect ratio");
   env.close();
 });

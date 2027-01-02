@@ -46,12 +46,18 @@ ${indent(helpers, 2)}
   };
 
   return {
-    windowMetric: (args) => numeric(pick(args && args.METRIC, windowMetrics)),
+    windowMetric: (args) => {
+      const key = pick(args && args.METRIC, windowMetrics);
+      return numeric(windowKeys[key] || key);
+    },
     screenMetric: (args) => numeric(screenKeys[pick(args && args.METRIC, screenItems)]),
     screenOrientation: () => text("screenOrientation"),
     navigatorText: (args) => text(pick(args && args.PROPERTY, navigatorTextItems)),
     navigatorNumber: (args) => numeric(pick(args && args.PROPERTY, navigatorNumberItems)),
     isOnline: () => flag("onLine"),
+    browserInfo: (args) => text(browserKeys[pick(args && args.PROPERTY, browserItems)]),
+    osInfo: (args) => text(osKeys[pick(args && args.PROPERTY, osItems)]),
+    deviceType: () => text("deviceType"),
     connectionEffectiveType: () => text("effectiveType"),
     connectionNumber: (args) => numeric(pick(args && args.PROPERTY, connectionItems)),
     isSaveData: () => flag("saveData"),
@@ -80,6 +86,9 @@ export const blocks = {
   navigatorText: (args) => api.navigatorText(args),
   navigatorNumber: (args) => api.navigatorNumber(args),
   isOnline: () => api.isOnline(),
+  browserInfo: (args) => api.browserInfo(args),
+  osInfo: (args) => api.osInfo(args),
+  deviceType: () => api.deviceType(),
   connectionEffectiveType: () => api.connectionEffectiveType(),
   connectionNumber: (args) => api.connectionNumber(args),
   isSaveData: () => api.isSaveData(),

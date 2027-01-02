@@ -1,5 +1,5 @@
 name: "IndexedDB"
-version: "0.1.1"
+version: "0.1.2"
 description: "Use IndexedDB databases, stores, indexes, records, queries, search, cursors, transactions and import/export"
 author: "sandisk/mc20000 jamie@sdisk.us"
 license: "Apache-2.0"

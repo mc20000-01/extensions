@@ -892,7 +892,7 @@ export function createSandbox(options = {}) {
 export function extensionFile(name) {
   if (name === "MoreMaths") return `${root}dist/moremaths.js`;
   if (name === "CommentBlocks") return `${root}dist/commentblocks.js`;
-  if (name === "BrowserData") return `${root}BrowserData/browserData-0.1.3.js`;
+  if (name === "BrowserData") return `${root}BrowserData/browserData-0.1.4.js`;
   return `${root}${name}/dist/extension.js`;
 }
 
